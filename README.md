@@ -16,7 +16,7 @@ Un manuale personale da tenere aperto **mentre programmi** (esercizi di coding, 
 | | [SQL](Languages/SQL.md) | [FastAPI](Web/FastAPI.md) | |
 | | [Elixir](Languages/Elixir.md) | | |
 
-**NeetCode 150** (notebook per categoria, sintassi e concetti per risolvere i problemi): [indice](NeetCode%20150/README.md)
+[**NeetCode · Le mie soluzioni**](NeetCode.ipynb) raccoglie gli esercizi svolti per categoria, con codice Python, esempi e analisi della complessità.
 
 **Recipes** (progetti completi): [Dashboard ordini — React + FastAPI](Recipes/React%20%2B%20FastAPI.md) · [Report vendite — pandas + SQL](Recipes/pandas%20%2B%20SQL.md)
 
