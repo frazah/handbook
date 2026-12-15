@@ -1,14 +1,11 @@
 # Recipe: dashboard ordini (React + FastAPI)
 
 > Un progetto piccolo ma completo: API FastAPI su SQLite e frontend React + TypeScript per elencare, filtrare, creare ordini e aggiornarne lo stato.
-> Concetti in: [FastAPI](../Web/FastAPI.md) · [React](../Web/React.md) · [SQL](../Languages/SQL.md) · [Web e HTTP](../Web/Web%20e%20HTTP.md)
+> Concetti in: [FastAPI](../Web/FastAPI.md) · [React](../Web/React.md) · [SQL](../Fundamentals/SQL.md) · [Web e HTTP](../Fundamentals/Web%20e%20HTTP.md)
 
-## Cosa impari
+## Segui un ordine dall'interfaccia al database
 
-- Modelli Pydantic separati per input e output, validazione automatica, errori HTTP corretti.
-- Dipendenza `get_db` sostituibile nei test, transazioni, totale calcolato dal server.
-- CORS tra due origini in sviluppo.
-- Client API tipizzato, stati di caricamento ed errore, aggiornamento della lista dopo una mutazione.
+Con il filtro *Tutti*, premi **Nuovo ordine di prova**. Il browser invia il prodotto `1` e la quantità `2`. Il server legge il prezzo di 1 299 centesimi dal catalogo e restituisce `2598`. Dopo la creazione, filtra per `paid`. Il nuovo ordine è ancora `pending`, quindi deve scomparire.
 
 ## Struttura
 
@@ -29,7 +26,7 @@ orders-dashboard/
 # illustrativo: backend/main.py — richiede fastapi e uvicorn
 import sqlite3
 from collections.abc import Iterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -47,9 +44,15 @@ CREATE TABLE IF NOT EXISTS orders (
 INSERT OR IGNORE INTO products VALUES (1, 'MUG-2', 1299), (2, 'PEN-3', 250), (3, 'BAG-4', 4500);
 """
 
+```
+
+Incolla i blocchi successivi nello stesso `backend/main.py`. All'avvio creiamo le tabelle. Ogni richiesta ottiene poi la propria connessione.
+
+```python
+# continua backend/main.py
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    with sqlite3.connect(DB_PATH) as conn:  # demo: in produzione usa le migrazioni
+    with closing(sqlite3.connect(DB_PATH)) as conn:
         conn.executescript(SCHEMA)
     yield
 
@@ -67,6 +70,10 @@ def get_db() -> Iterator[sqlite3.Connection]:
 
 Db = Annotated[sqlite3.Connection, Depends(get_db)]
 
+```
+
+```python
+# continua backend/main.py. Il client può scegliere il prodotto e la quantità.
 class OrderItemIn(BaseModel):
     product_id: int
     quantity: int = Field(gt=0, le=100)
@@ -99,10 +106,14 @@ def create_order(payload: OrderCreate, db: Db):
     if missing := set(ids) - prices.keys():
         raise HTTPException(422, f"Prodotti inesistenti: {sorted(missing)}")
     total = sum(prices[i.product_id] * i.quantity for i in payload.items)
-    with db:  # transazione
+    with db:  # commit se la scrittura riesce, rollback in caso di errore
         row = db.execute("INSERT INTO orders (total_cents) VALUES (?) RETURNING *", (total,)).fetchone()
     return dict(row)
 
+```
+
+```python
+# continua backend/main.py
 @app.patch("/orders/{order_id}", response_model=OrderOut)
 def update_status(order_id: int, payload: StatusUpdate, db: Db):
     with db:
@@ -158,7 +169,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  list: (status?: Status) => request<Order[]>(`/orders${status ? `?status=${status}` : ""}`),
+  list: (status: Status | "", signal: AbortSignal) =>
+    request<Order[]>(`/orders${status ? `?status=${status}` : ""}`, { signal }),
   create: (items: { product_id: number; quantity: number }[]) =>
     request<Order>("/orders", { method: "POST", body: JSON.stringify({ items }) }),
   setStatus: (id: number, status: Status) =>
@@ -168,7 +180,7 @@ export const api = {
 
 ```tsx
 // illustrativo: frontend/src/App.tsx
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type Order, type Status } from "./api";
 
 const STATUSES: Status[] = ["pending", "paid", "shipped", "cancelled"];
@@ -177,37 +189,70 @@ export default function App() {
   const [filter, setFilter] = useState<Status | "">("");
   const [orders, setOrders] = useState<Order[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [revision, setRevision] = useState(0);
+```
 
-  const reload = useCallback(() => {
-    api.list(filter || undefined).then(setOrders).catch((e) => setError(e.message));
-  }, [filter]);
+Continua **dentro `App`**. Il filtro e il contatore `revision` determinano quando leggere i dati. Se cambia il filtro, la risposta precedente non deve sovrascrivere quella nuova.
 
-  useEffect(reload, [reload]); // ricarica quando cambia il filtro
+```tsx
+  // continua frontend/src/App.tsx
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setLoading(true);
+    setError(null);
+    api.list(filter, signal)
+      .then((rows) => { if (!signal.aborted) setOrders(rows); })
+      .catch((e) => { if (!signal.aborted) setError(String(e)); })
+      .finally(() => { if (!signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [filter, revision]);
 
   async function run(action: () => Promise<unknown>) {
+    setSaving(true);
     setError(null);
-    try { await action(); reload(); } catch (e) { setError((e as Error).message); }
+    try {
+      await action();
+      setRevision((n) => n + 1); // ricarica il filtro corrente dopo la scrittura
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setSaving(false);
+    }
   }
+```
 
+Completa il componente con gli ultimi due blocchi. Durante il salvataggio disabilita i comandi che potrebbero avviare altre scritture.
+
+```tsx
+  // continua frontend/src/App.tsx
   return (
     <main>
       <h1>Ordini</h1>
-      <select value={filter} onChange={(e) => setFilter(e.target.value as Status | "")}>
+      <select disabled={saving} value={filter} onChange={(e) => setFilter(e.target.value as Status | "")}>
         <option value="">Tutti</option>
         {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
       </select>
-      <button onClick={() => run(() => api.create([{ product_id: 1, quantity: 2 }]))}>
+      <button disabled={saving || loading} onClick={() => run(() => api.create([{ product_id: 1, quantity: 2 }]))}>
         Nuovo ordine di prova
       </button>
       {error && <p role="alert">{error}</p>}
-      <table>
+      {loading && <p role="status">Caricamento…</p>}
+      {!loading && !error && orders.length === 0 && <p>Nessun ordine</p>}
+```
+
+```tsx
+      {/* continua frontend/src/App.tsx */}
+      <table hidden={loading || !!error}>
         <tbody>
           {orders.map((o) => (
             <tr key={o.id}>
               <td>#{o.id}</td>
               <td>{(o.total_cents / 100).toFixed(2)} €</td>
               <td>
-                <select value={o.status} onChange={(e) => run(() => api.setStatus(o.id, e.target.value as Status))}>
+                <select disabled={saving} value={o.status} onChange={(e) => run(() => api.setStatus(o.id, e.target.value as Status))}>
                   {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </td>
@@ -222,12 +267,14 @@ export default function App() {
 
 ## Come eseguirlo
 
+Parti da `orders-dashboard` in due terminali. Crea prima il frontend con il comando indicato nella struttura e poi sostituisci i file in `src`. In PowerShell esegui `cd backend`, `python -m venv .venv` e `.\.venv\Scripts\Activate.ps1` al posto della prima riga Bash. Per il frontend esegui `cd frontend`, `npm install` e `npm run dev` separatamente.
+
 ```bash
 # Backend (terminale 1)
 cd backend && python3 -m venv .venv && source .venv/bin/activate
 pip install fastapi uvicorn pytest httpx
+pytest -q                       # esegui i test prima di avviare il server
 uvicorn main:app --reload        # API su http://localhost:8000, docs su /docs
-pytest -q
 
 # Frontend (terminale 2)
 cd frontend && npm install && npm run dev   # http://localhost:5173
@@ -235,7 +282,7 @@ cd frontend && npm install && npm run dev   # http://localhost:5173
 
 ## Come estenderlo
 
-- **Paginazione keyset** su `GET /orders` ([SQL](../Languages/SQL.md#paginazione-keyset)) e **TanStack Query** nel frontend per cache e refetch.
+- **Paginazione keyset** su `GET /orders` ([SQL](../Fundamentals/SQL.md#paginazione-keyset)) e **TanStack Query** nel frontend per cache e refetch.
 - **Autenticazione** con JWT e filtro `customer_id` in ogni query ([FastAPI](../Web/FastAPI.md#autenticazione)).
 - **Transizioni di stato valide** (`cancelled` non torna `paid`): 409 Conflict per i passaggi non ammessi.
 - **Optimistic UI** con `useOptimistic` (React 19) o aggiornando lo stato prima della risposta.

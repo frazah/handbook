@@ -1,12 +1,12 @@
 # AI Agents
 
 > Applicazioni costruite su LLM: dalla singola chiamata al modello agli **agenti** che usano strumenti in un ciclo. Concetti, pattern e rischi che servono per progettarle e per parlarne a un colloquio.
-> Collegate: [Python](../Languages/Python.md) · [SQL](../Languages/SQL.md) · [Data Science](Data%20Science.md) · [Web e HTTP](../Web/Web%20e%20HTTP.md)
+> Collegate: [Python](../Languages/Python.md) · [SQL](../Fundamentals/SQL.md) · [Data Science](Data%20Science.md) · [Web e HTTP](../Fundamentals/Web%20e%20HTTP.md)
 
 ## Modello mentale
 
 - Un **LLM** predice il **token** successivo (un frammento di parola) dato il testo precedente. Tutto ciò che "sa" in una richiesta sta nei pesi del modello o nel **contesto** che gli passi.
-- Il **context window** è il massimo di token (input + output) per richiesta. Il modello non ha memoria tra le chiamate: la "conversazione" è la lista di messaggi che rimandi ogni volta.
+- La **finestra di contesto** è il budget di token disponibili per la richiesta e la risposta. Per proseguire una conversazione, l'applicazione o il servizio deve rendere accessibili al modello i messaggi precedenti o una loro sintesi.
 - Le **allucinazioni** sono testo plausibile ma falso: il modello ottimizza la plausibilità, non la verità. Si mitigano con dati nel contesto (RAG), strumenti e verifiche.
 - Un **tool** (function calling) è una funzione tua descritta con nome, descrizione e JSON Schema. Il modello non la esegue: **chiede** di chiamarla, e la tua applicazione la esegue e restituisce il risultato.
 - Un **agente** è un LLM in un **ciclo**: decide un'azione, osserva il risultato, decide la prossima, fino a completare il compito o a una condizione di stop.
@@ -182,7 +182,7 @@ def retrieve(question: str, k: int = 1) -> list[str]:
 assert retrieve("entro quanti giorni posso restituire un prodotto?") == ["resi"]
 ```
 
-Gli embedding veri catturano il **significato** ("rimborso" ≈ "reso"), che i conteggi di parole non vedono. Per valutare il RAG misura separatamente il **retrieval** (il chunk giusto è nei primi *k*?) e la **generazione** (la risposta è fedele alle fonti?).
+**Prova a cambiare la domanda.** Con `retrieve('cambio taglia')` nessun documento condivide parole con la richiesta. I punteggi sono tutti zero e il primo risultato dipende dall'ordine del dizionario. Un sistema reale dovrebbe poter rispondere che mancano fonti pertinenti. Gli embedding possono riconoscere espressioni simili, ma la rilevanza va comunque misurata.
 
 ## Contesto e memoria
 
@@ -193,14 +193,14 @@ Gli embedding veri catturano il **significato** ("rimborso" ≈ "reso"), che i c
 
 ## Multi-agente
 
-Un orchestratore che delega sotto-compiti ad altri agenti (ricerca in parallelo, revisore separato dall'autore). È utile quando il lavoro si divide in parti indipendenti o quando un contesto non basta. Ha un costo: più token, più latenza, errori che si propagano tra agenti. Per la maggior parte dei casi un singolo agente con buoni tool, o un workflow deterministico, è più affidabile.
+Un orchestratore divide il lavoro tra più agenti e combina i risultati. Per esempio, due agenti possono confrontare in parallelo i documenti di due fornitori. Se il secondo deve aspettare il primo, valuta un semplice flusso di funzioni in sequenza.
 
 ## Valutazione
 
 - Un **golden set** di casi reali con il risultato atteso, eseguito a ogni modifica del prompt o del modello (test di regressione).
 - **Controlli deterministici** quando possibile (JSON valido, tool giusto chiamato, numero corretto); **LLM-as-judge** con una rubrica per qualità e tono, verificato a campione da un umano.
 - Per gli agenti misura anche il **percorso**: numero di passi, tool chiamati, costo e latenza per compito completato.
-- **In produzione: tracing.** Registra ogni passo (prompt, chiamate ai tool con input e output, token, latenza, errori) per poter ricostruire un fallimento. Imposta allarmi su costo, latenza e tasso di errore, e aggiungi i casi reali falliti al golden set.
+- **Tracciamento.** Registra per ogni passo l'identificatore della richiesta, lo strumento, l'esito, i token consumati e la durata. Evita di salvare in chiaro segreti e dati personali. Trasforma gli errori ricorrenti in casi di test anonimizzati.
 
 ## Sicurezza
 
@@ -222,14 +222,14 @@ Un orchestratore che delega sotto-compiti ad altri agenti (ricerca in parallelo,
 ## Domande da colloquio
 
 **Base**
-- **Cos'è un token e perché conta?** L'unità di testo che il modello elabora (spesso parte di una parola). Costo, limiti di contesto e latenza si misurano in token.
+- **Raddoppio i documenti nel prompt. Raddoppia la latenza?** Non necessariamente. Conta quanti token aggiungi e misura separatamente il tempo fino alla prima risposta e quello per completarla.
 - **Cos'è un'allucinazione e come la riduci?** Un'affermazione plausibile ma falsa. Si riduce fornendo i dati nel contesto (RAG, tool), chiedendo di citare le fonti e di dire "non lo so", e verificando l'output.
-- **Il modello esegue i tool?** No: restituisce una richiesta di chiamata con gli argomenti; è l'applicazione a eseguirla, applicare i permessi e restituire il risultato.
+- **Perché il cliente 8 vede `not_found` per l'ordine 101?** La funzione usa l'identità della sessione insieme all'ID dell'ordine. Il modello può proporre un ID, ma è l'applicazione a stabilire quali dati restituire.
 
 **Intermedio**
-- **Come funziona un agente?** Un ciclo in cui il modello sceglie un'azione (tool), l'app la esegue e restituisce l'osservazione, finché il compito è completo o si raggiunge un limite.
+- **Cosa accade con `max_steps=1` nell'esempio?** Il primo passo produce la richiesta allo strumento. Il risultato viene aggiunto ai messaggi, ma manca un secondo turno per formulare la risposta. Il ciclo restituisce il messaggio di arresto.
 - **RAG o fine-tuning?** Il RAG per dare conoscenza aggiornata e citabile (documenti che cambiano); il fine-tuning per cambiare stile, formato o comportamento su compiti ripetitivi. Spesso basta il RAG con buoni prompt.
-- **Come valuti un sistema RAG?** Separando retrieval (recall@k, il documento giusto è tra i risultati?) e generazione (fedeltà alle fonti, pertinenza), con un set di domande annotate.
+- **Se recupero due dei tre documenti pertinenti fra i primi cinque, quanto vale `recall@5`?** Vale `2/3`. La precisione sui primi cinque vale `2/5`. Entrambe misurano il recupero dei documenti. La fedeltà della risposta va valutata a parte.
 - **Workflow o agente?** Workflow quando i passi sono noti a priori: è più prevedibile, economico e testabile. Agente quando il percorso dipende da ciò che si scopre strada facendo.
 - **ReAct vs plan-and-execute?** ReAct decide un passo alla volta guardando l'ultimo risultato: è flessibile, ma rischia di girare a vuoto sui compiti lunghi. Plan-and-execute fissa prima un piano: è più prevedibile e ispezionabile, ma va rivisto quando la realtà non corrisponde al piano.
 - **Cos'è MCP e che problema risolve?** Un protocollo standard con cui un'applicazione LLM scopre e usa i tool e i dati di un server esterno. Evita di riscrivere la stessa integrazione per ogni applicazione; il server va comunque trattato come non fidato.
@@ -241,10 +241,12 @@ Un orchestratore che delega sotto-compiti ad altri agenti (ricerca in parallelo,
 - **Cos'è la prompt injection e come ti difendi?** Istruzioni malevole inserite in contenuti che il modello legge. Non esiste una difesa perfetta: si limitano i danni con permessi minimi, separazione tra dati e istruzioni, conferma umana per le azioni sensibili e monitoraggio.
 - **Come gestisci un contesto che cresce troppo?** Compattazione (riassunto), rimozione dei vecchi risultati dei tool, memoria esterna recuperata su richiesta e sotto-agenti che restituiscono solo una sintesi.
 - **Come riduci costo e latenza?** Prompt caching su un prefisso stabile, modelli più piccoli per i passi semplici, parallelismo dei tool, streaming, batch per il lavoro offline. Si misura il costo per compito completato, non per richiesta.
-- **Quando usare più agenti?** Quando il lavoro si divide in parti indipendenti parallelizzabili o supera un solo contesto. Altrimenti aggiungono costo e punti di fallimento.
-- **Il RAG allucina anche se la risposta è nei documenti: come lo diagnostichi?** Prima controlli il retrieval (il chunk giusto arriva nel contesto? chunking, embedding, k, reranking), poi la generazione (il prompt impone di usare solo le fonti? il contesto è troppo lungo o rumoroso?). Le eval separate per i due stadi dicono dove intervenire.
+- **Due agenti dimezzano il tempo di risposta?** Solo le parti indipendenti possono procedere in parallelo. Misura anche il tempo di coordinamento, il costo delle chiamate e gli errori introdotti nella sintesi.
+- **L'agente promette 60 giorni per il reso. Dove cerchi il problema?** Controlla se il testo recuperato contiene la regola dei 30 giorni. Se manca, esamina la ricerca. Se c'è, confronta il testo con la risposta generata.
 
 ## Approfondisci
+
+- [Hugging Face Agents Course](https://huggingface.co/learn/agents-course/en/unit1/agent-steps-and-structure) per seguire un esempio passo per passo.
 
 - [Anthropic — Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)
 - [Claude API — Tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview) · [Prompt engineering](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview)

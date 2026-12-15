@@ -1,16 +1,16 @@
-# Pattern algoritmici
+# Algoritmi e pattern
 
 > I template ricorrenti negli esercizi di coding (LeetCode, NeetCode) e nei live coding. Riconosci il pattern, copia lo scheletro, adattalo.  
-> Questa scheda copre array, stringhe, intervalli, greedy, backtracking, DP e matrici; le tecniche legate a una struttura (liste, heap, alberi, trie, grafi) sono in [Big-O e strutture dati](Big-O%20e%20strutture%20dati.md).  
-> Collegate: [Big-O e strutture dati](Big-O%20e%20strutture%20dati.md) · [Python per gli esercizi](../Languages/Python.md#per-gli-esercizi-di-coding)
+> Questa scheda copre array, stringhe, intervalli, greedy, backtracking, DP e matrici; le tecniche legate a una struttura (liste, heap, alberi, trie, grafi) sono in [Strutture dati e Big-O](Strutture%20dati%20e%20Big-O.md).  
+> Collegate: [Strutture dati e Big-O](Strutture%20dati%20e%20Big-O.md) · [Python per gli esercizi](../Languages/Python.md#per-gli-esercizi-di-coding)
 
 ## Modello mentale
 
 - Quasi ogni esercizio è una variante di una ventina di pattern: il lavoro vero è **riconoscerlo** dai segnali del testo.
 - Parti sempre dalla **forza bruta**, stimane il costo, poi chiediti quale lavoro ripetuto puoi evitare (memorizzarlo, ordinare prima, usare una struttura migliore).
-- I vincoli su `n` ti dicono la complessità attesa ([tabella](Big-O%20e%20strutture%20dati.md#dai-vincoli-alla-complessità-attesa)).
+- I vincoli su `n` ti dicono la complessità attesa ([tabella](Strutture%20dati%20e%20Big-O.md#dai-vincoli-alla-complessità-attesa)).
 - Ottimizzare quasi sempre significa scambiare memoria per tempo (hash map, memo, prefix sum).
-- **Backtracking** quando servono *tutte* le soluzioni, **DP** quando ne basta il numero o la migliore: partono dallo stesso albero delle decisioni, ma la DP calcola ogni sottoproblema una volta sola.
+- Se devi elencare tutte le scelte valide, considera il **backtracking**. Se ricalcoli gli stessi risultati parziali, valuta la **programmazione dinamica** (DP).
 - Gli edge case uccidono più dei bug logici: input vuoto, un solo elemento, duplicati, negativi, overflow (in JS), tutto uguale.
 
 ### Metodo in 6 passi (anche per il colloquio)
@@ -30,26 +30,27 @@
 | array **ordinato**, coppia/tripla con somma data, palindromo, in-place | [Two pointers](#two-pointers) |
 | "sottoarray/sottostringa **contigua** più lunga/corta con…" | [Sliding window](#sliding-window) |
 | "somma di un intervallo", "sottoarray con somma k" | [Prefix sum](#prefix-sum) |
+| ordina senza funzioni di libreria, confronta i costi degli algoritmi | [Merge Sort e Quick Sort](#ordinamento) · [Confronto tra sei algoritmi](#quale-ordinamento-scegliere) |
 | ordinato (anche ruotato), "minimo valore tale che…", `n` enorme | [Ricerca binaria](#ricerca-binaria) |
 | intervalli, prenotazioni, sovrapposizioni | [Intervalli](#intervalli) |
-| parentesi da chiudere, ultima azione da annullare | [Pila (stack)](Big-O%20e%20strutture%20dati.md#stack-code-e-deque) |
+| parentesi da chiudere, ultima azione da annullare | [Pila (stack)](Strutture%20dati%20e%20Big-O.md#stack-code-e-deque) |
 | "prossimo maggiore/minore", istogramma | [Stack monotono](#stack-e-stack-monotono) |
-| lista collegata: inverti, unisci, ciclo, metà | [Linked list](Big-O%20e%20strutture%20dati.md#linked-list) |
-| "k più grandi/vicini/frequenti", mediana in streaming | [Heap](Big-O%20e%20strutture%20dati.md#heap-coda-di-priorità) |
-| nodi raggiungibili, esplorare un ramo o procedere per livelli | [BFS e DFS a confronto](Big-O%20e%20strutture%20dati.md#bfs-e-dfs-sullo-stesso-grafo) |
+| lista collegata: inverti, unisci, ciclo, metà | [Linked list](Strutture%20dati%20e%20Big-O.md#linked-list) |
+| "k più grandi/vicini/frequenti", mediana in streaming | [Heap](Strutture%20dati%20e%20Big-O.md#heap-coda-di-priorità) |
+| nodi raggiungibili, esplorare un ramo o procedere per livelli | [BFS e DFS a confronto](Strutture%20dati%20e%20Big-O.md#bfs-e-dfs-sullo-stesso-grafo) |
 | una scelta locale che non serve rivedere | [Greedy](#greedy) |
 | matrice da ruotare o percorrere a spirale, cifre, potenze | [Matrici e matematica](#matrici-e-matematica) |
 | "senza spazio extra", XOR, conteggio di bit | [Bit manipulation](#bit-manipulation-essenziale) |
-| alberi: profondità, diametro, livelli, BST | [Alberi e BST](Big-O%20e%20strutture%20dati.md#alberi-e-bst) |
-| prefissi, autocompletamento | [Trie](Big-O%20e%20strutture%20dati.md#trie) |
-| isole, regioni, "dopo quanti minuti…", distanza minima in passi | [BFS e DFS su griglia](Big-O%20e%20strutture%20dati.md#bfs-e-dfs-su-griglia) |
-| prerequisiti, ordine valido | [Ordinamento topologico](Big-O%20e%20strutture%20dati.md#ordinamento-topologico) |
-| cammino minimo con pesi, collegare tutto al costo minimo | [Dijkstra e MST](Big-O%20e%20strutture%20dati.md#cammini-minimi-e-mst) |
-| gruppi che si fondono, arco ridondante | [Union-Find](Big-O%20e%20strutture%20dati.md#union-find-disjoint-set) |
+| alberi, profondità, diametro, livelli, BST | [Visite di un albero binario](Strutture%20dati%20e%20Big-O.md#visite-di-un-albero-binario) |
+| prefissi, autocompletamento | [Trie](Strutture%20dati%20e%20Big-O.md#trie) |
+| isole, regioni, "dopo quanti minuti…", distanza minima in passi | [BFS e DFS su griglia](Strutture%20dati%20e%20Big-O.md#bfs-e-dfs-su-griglia) |
+| prerequisiti, ordine valido | [Ordinamento topologico](Strutture%20dati%20e%20Big-O.md#ordinamento-topologico) |
+| cammino minimo con pesi, collegare tutto al costo minimo | [Dijkstra e MST](Strutture%20dati%20e%20Big-O.md#cammini-minimi-e-mst) |
+| gruppi che si fondono, arco ridondante | [Union-Find](Strutture%20dati%20e%20Big-O.md#union-find-disjoint-set) |
 | "tutte le combinazioni/permutazioni/sottoinsiemi" | [Backtracking](#backtracking) |
 | "numero di modi", "minimo costo", "massimo con scelte" | [Programmazione dinamica](#programmazione-dinamica) |
 
-**Roadmap NeetCode:** qui trovi Arrays & Hashing, Two Pointers, Sliding Window, Stack, Binary Search, Intervals, Greedy, Backtracking, 1-D e 2-D DP, Math & Geometry e Bit Manipulation; Linked List, Trees, Tries, Heap e Graphs sono in [Big-O e strutture dati](Big-O%20e%20strutture%20dati.md). Nelle tabelle *Problema → idea chiave* i nomi sono quelli di LeetCode.
+Per esercitarti, scegli un problema dalla tabella e cerca il nome nel [notebook NeetCode](../NeetCode.ipynb). Le visite, gli alberi e gli heap sono spiegati in [Strutture dati e Big-O](Strutture%20dati%20e%20Big-O.md).
 
 ## Hashing e conteggi
 
@@ -129,7 +130,9 @@ assert three_sum([-1, 0, 1, 2, -1, -4]) == [(-1, -1, 2), (-1, 0, 1)]
 
 ## Sliding window
 
-Una finestra `[left, right]` che si allarga a destra e si restringe a sinistra quando viola il vincolo. `O(n)` perché ogni indice entra ed esce una volta sola.
+**Prova prima del codice.** In `abba`, quando leggi la seconda `b`, devi escludere la prima `b` insieme alla `a` che la precede. Rimane `b`. Aggiungendo la `a` finale ottieni `ba`. La lunghezza massima è 2.
+
+Una **finestra scorrevole** è un intervallo contiguo `[left, right]`. Per trovare il più lungo senza ripetizioni, allarga a destra e sposta `left` finché il vincolo è di nuovo rispettato. Ogni estremo avanza al massimo `n` volte.
 
 ```python
 def longest_without_repeats(s: str) -> int:
@@ -195,6 +198,101 @@ def count_subarrays_with_sum(daily_orders: list[int], k: int) -> int:
 
 assert count_subarrays_with_sum([1, 2, 3, -1, 1], 3) == 3
 ```
+
+## Ordinamento
+
+Come ordineresti `[4, 2, 4, 1, 3]` senza usare `sort`? [Merge Sort](#merge-sort) divide per posizione e ordina mentre riunisce i pezzi. [Quick Sort](#quick-sort) divide per valore e mette subito un elemento al posto giusto. Entrambi applicano il *divide et impera*, cioè risolvono lo stesso problema su parti più piccole.
+
+### Merge Sort
+
+1. **Dividi a metà.** Ottieni `[4, 2]` e `[4, 1, 3]`. Continua fino a liste di un solo elemento, già ordinate.
+2. **Ricomponi dal basso.** A sinistra unisci `[4]` e `[2]` in `[2, 4]`. A destra unisci prima `[1]` e `[3]`, poi `[4]` e `[1, 3]` in `[1, 3, 4]`.
+3. **Fondi le due metà ordinate.** Confronta solo il primo valore ancora disponibile per lato. Tra `2` e `1` prendi `1`, tra `2` e `3` prendi `2`, poi prendi `3`. A parità scegli il `4` di sinistra e aggiungi quello rimasto a destra.
+
+```python
+def merge_sort(values: list[int]) -> list[int]:
+    if len(values) < 2:
+        return values.copy()  # Restituiamo sempre una nuova lista.
+    mid = len(values) // 2
+    left = merge_sort(values[:mid])
+    right = merge_sort(values[mid:])
+
+    merged = []
+    i = j = 0  # Primo elemento ancora disponibile in ciascuna metà.
+    while i < len(left) and j < len(right):
+        if left[i] <= right[j]:  # A parità passa prima chi era a sinistra.
+            merged.append(left[i])
+            i += 1
+        else:
+            merged.append(right[j])
+            j += 1
+    merged.extend(left[i:])   # Una delle due metà è già esaurita.
+    merged.extend(right[j:])
+    return merged
+
+prices = [4, 2, 4, 1, 3]
+assert merge_sort(prices) == [1, 2, 3, 4, 4]
+assert prices == [4, 2, 4, 1, 3]  # L'originale resta intatto.
+```
+
+A ogni livello le fusioni elaborano in tutto `n` elementi. Dimezzando le liste ottieni circa `log₂ n` livelli, quindi `O(n log n)` tempo anche nel caso peggiore. Le liste temporanee occupano `O(n)` spazio di picco.
+
+### Quick Sort
+
+Scegli un valore di riferimento, il **pivot**. La **partizione** sposta alla sua sinistra i valori minori o uguali e alla sua destra quelli maggiori. I due gruppi possono essere ancora disordinati.
+
+| Passo | Lista | Cosa succede |
+|---|---|---|
+| Scegli il pivot | `[4, 2, 4, 1, 3]` | Usiamo l'ultimo valore, `3`. |
+| Incontri `2` | `[2, 4, 4, 1, 3]` | Il primo `4` è troppo grande. Scambialo con `2`. |
+| Incontri `1` | `[2, 1, 4, 4, 3]` | Salta l'altro `4` e porta `1` accanto a `2`. |
+| Posiziona `3` | `[2, 1, 3, 4, 4]` | Il pivot ha due valori alla sua sinistra. La sua posizione è definitiva. |
+| Ordina i due lati | `[1, 2, 3, 4, 4]` | Ripeti su `[2, 1]` e `[4, 4]`, escludendo il pivot. |
+
+```python
+def quick_sort(values: list[int]) -> None:
+    def sort_range(lo: int, hi: int) -> None:
+        if lo >= hi:  # Intervallo vuoto o con un solo elemento.
+            return
+        pivot = values[hi]
+        split = lo  # Prima posizione libera nel gruppo dei valori <= pivot.
+        for i in range(lo, hi):  # Il pivot resta in fondo durante la scansione.
+            if values[i] <= pivot:
+                values[split], values[i] = values[i], values[split]
+                split += 1
+        values[split], values[hi] = values[hi], values[split]
+        sort_range(lo, split - 1)  # Il pivot è già al suo posto.
+        sort_range(split + 1, hi)
+
+    sort_range(0, len(values) - 1)
+
+prices = [4, 2, 4, 1, 3]
+quick_sort(prices)  # Modifica la lista ricevuta.
+assert prices == [1, 2, 3, 4, 4]
+```
+
+Con partizioni bilanciate il costo è `O(n log n)`. Prova invece `[1, 2, 3, 4]`. Ogni pivot è il massimo e lascia un solo gruppo di dimensione `n - 1`. I confronti diventano `3 + 2 + 1`, in generale `O(n²)`. Con molti elementi rischi anche di superare il limite di ricorsione di Python.
+
+Un pivot casuale riduce il rischio con dati già ordinati. Se i valori sono tutti uguali, qualunque pivot dà lo stesso problema. Una variante a tre gruppi (`<`, `=`, `>`) esclude dalla ricorsione tutti i valori uguali al pivot.
+
+### Quale ordinamento scegliere
+
+Un ordinamento è **stabile** se conserva l'ordine iniziale tra elementi con la stessa chiave. Se due ordini hanno lo stesso prezzo e vuoi mantenere l'ordine di arrivo, scegli un algoritmo stabile.
+
+| Algoritmo | Idea | Tempo medio | Caso peggiore | Spazio extra | Stabile |
+|---|---|---|---|---|---|
+| Bubble Sort | Scambia vicini fuori ordine a ogni passata | `O(n²)` | `O(n²)` | `O(1)` | Sì |
+| Selection Sort | Cerca il minimo rimasto e scambialo con il primo elemento da ordinare | `O(n²)` | `O(n²)` | `O(1)` | No |
+| Insertion Sort | Inserisci ogni elemento nel prefisso già ordinato | `O(n²)` | `O(n²)` | `O(1)` | Sì |
+| **Merge Sort** | Fondi metà ordinate | `O(n log n)` | `O(n log n)` | `O(n)` | Sì |
+| **Quick Sort** | Partiziona attorno a un pivot | `O(n log n)` | `O(n²)` | `O(log n)` medio, `O(n)` peggiore | No |
+| Heap Sort | Sposta in fondo il massimo di un [heap](Strutture%20dati%20e%20Big-O.md#heap-coda-di-priorità) e riduci il gruppo da ordinare | `O(n log n)` | `O(n log n)` | `O(1)` | No |
+
+La tabella considera le versioni classiche su array, incluso lo spazio per le chiamate ricorsive. Per Quick Sort la media si riferisce a permutazioni casuali di valori distinti.
+
+- **Dati quasi ordinati.** Insertion Sort può richiedere pochissimi spostamenti. Su una lista già ordinata basta una passata lineare.
+- **Vincoli di memoria.** Heap Sort con discesa iterativa garantisce `O(n log n)` tempo e richiede solo spazio costante.
+- **Esercizio Python con ordinamento consentito.** Usa `xs.sort()` per modificare la lista o `sorted(xs)` per ottenere una copia ordinata. Entrambi sono stabili. Nel [notebook](../NeetCode.ipynb) trovi esempi con `key` in *Unpacking e ordinamento*.
 
 ## Ricerca binaria
 
@@ -531,14 +629,13 @@ assert spiral([[1, 2, 3], [4, 5, 6], [7, 8, 9]]) == [1, 2, 3, 6, 9, 8, 7, 4, 5]
 - **Come affronti un problema che non conosci?** Chiarisco vincoli ed esempi, propongo la forza bruta con la sua complessità, poi cerco il lavoro ripetuto da eliminare e il pattern corrispondente.
 - **Quando la ricerca binaria?** Su dati ordinati, o su una risposta monotona ("con capacità x ce la faccio?").
 - **Perché lo stack monotono è `O(n)` anche con un `while` dentro il `for`?** Ogni indice entra nello stack una volta ed esce al più una volta: il totale delle operazioni è `2n`.
-
-- **Backtracking o DP?** Backtracking se devi elencare le soluzioni; DP se ti basta contarle o trovare la migliore e i sottoproblemi si ripetono.
+- **Due ordini da 4 € arrivano prima di uno da 3 €. Il Quick Sort qui sopra conserva il loro ordine?** No. Con `[4A, 4B, 3]` e pivot `3`, lo scambio finale produce `[3, 4B, 4A]`. Le lettere identificano gli ordini e il confronto usa solo il prezzo.
+- **Con lo stesso budget, come cambia il problema se chiedo solo il numero dei carrelli possibili?** Per elencarli salvo le scelte di ogni ramo. Per contarli posso riusare il risultato associato a `(indice, budget residuo)`, se questi due dati determinano tutte le scelte future.
 
 **Intermedio**
 - **Sliding window vs two pointers?** La sliding window è un caso di two pointers dove interessa il contenuto *tra* i puntatori (sottoarray contiguo). Non funziona se gli elementi negativi rompono la monotonia della somma: lì serve il prefix sum.
 - **Come capisci che il greedy è corretto?** Con un argomento di scambio: qualsiasi soluzione ottima può essere trasformata in quella greedy senza peggiorare. Se trovi un controesempio, passa alla DP.
-- **Come eviti i duplicati in 3Sum senza un set?** Ordinando: i valori uguali diventano adiacenti, e basta saltare quelli uguali al precedente sia per il primo elemento sia per il secondo.
-
+- **Con `[-1, -1, 2]` posso rimuovere tutti i duplicati prima di cercare le triple?** Perderesti l'unica soluzione. Puoi saltare un valore già provato nella stessa posizione, ma occorrono entrambi gli `-1` in posizioni diverse.
 - **Memoization vs tabulazione?** Top-down è più naturale e calcola solo gli stati necessari; bottom-up evita lo stack di ricorsione e permette di tenere solo le righe che servono.
 - **Come eviti risultati duplicati nel backtracking?** Ordina l'input e, allo stesso livello dell'albero, salta un valore uguale al precedente (`i > start and a[i] == a[i−1]`).
 

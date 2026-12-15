@@ -7,10 +7,10 @@
 
 - I dati stanno in **tabelle** (relazioni) di righe con colonne tipizzate; le relazioni tra tabelle si esprimono con **chiavi**: primaria (identifica la riga) ed esterna (punta a un'altra tabella).
 - SQL è **dichiarativo**: il *query planner* sceglie indici e algoritmi di join. Per capire le prestazioni leggi il piano (`EXPLAIN`).
-- Una query viene valutata in quest'**ordine logico**, diverso da quello in cui la scrivi: `FROM/JOIN → WHERE → GROUP BY → HAVING → SELECT → DISTINCT → ORDER BY → LIMIT`. Per questo un alias del `SELECT` non è utilizzabile nel `WHERE`.
-- `NULL` significa "sconosciuto": qualsiasi confronto con `NULL` dà `NULL` (logica a tre valori), quindi si usa `IS NULL`.
+- L'**ordine logico** di una query è `FROM/JOIN → WHERE → GROUP BY → HAVING → SELECT → DISTINCT → ORDER BY → LIMIT`. Per SQL portabile evita gli alias del `SELECT` nel `WHERE`. SQLite li accetta in alcuni casi.
+- `NULL` rappresenta un dato mancante o sconosciuto. `x = NULL` restituisce un valore sconosciuto anche se `x` è nullo. Per verificarlo usa `x IS NULL`.
 - Una **transazione** raggruppa operazioni che riescono o falliscono insieme (ACID).
-- Un **indice** è una struttura ordinata (B-tree) che accelera le letture e rallenta le scritture.
+- Un **indice** aiuta il motore a trovare le righe senza scorrere tutta la tabella. Gli indici B-tree mantengono le chiavi in ordine e richiedono lavoro aggiuntivo a ogni scrittura che le modifica.
 
 ## Sintassi al volo
 
@@ -31,8 +31,8 @@
 Tutti gli esempi della scheda, compresi quelli per gli esercizi qui sotto, girano su questo schema, nell'ordine in cui compaiono.
 
 ```sql
-CREATE TABLE customers (
-  id INTEGER PRIMARY KEY,
+PRAGMA foreign_keys = ON;
+CREATE TABLE customers (id INTEGER PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL
 );
@@ -56,7 +56,11 @@ CREATE TABLE order_items (
   unit_price_cents INTEGER NOT NULL,  -- prezzo al momento dell'acquisto, non quello attuale
   PRIMARY KEY (order_id, product_id)
 );
+```
 
+Carica questi dati nello stesso database. Ada ha tre ordini, Lin due e Grace nessuno. Prima di eseguire un join, prova a prevedere se Grace comparirà nel risultato.
+
+```sql
 INSERT INTO customers VALUES (1, 'ada@example.test', 'Ada'), (2, 'lin@example.test', 'Lin'),
                              (3, 'grace@example.test', 'Grace');
 INSERT INTO products VALUES (1, 'MUG-2', 1299, 10), (2, 'PEN-3', 250, 100), (3, 'BAG-4', 4500, 3);
@@ -70,7 +74,7 @@ INSERT INTO order_items VALUES (101, 1, 2, 1299), (102, 2, 1, 250), (103, 3, 1, 
                                (104, 1, 1, 1299), (104, 2, 1, 250), (105, 1, 1, 1299);
 ```
 
-**Normalizzazione** in breve: ogni fatto sta in un solo posto (1NF: valori atomici; 2NF/3NF: nessuna colonna che dipenda da una parte della chiave o da un'altra colonna non chiave). `unit_price_cents` è una **denormalizzazione voluta**: è un dato storico, non deve cambiare se cambia il prezzo del prodotto.
+**Quale prezzo conservare?** `products.price_cents` descrive il prezzo di oggi. `order_items.unit_price_cents` registra quello concordato alla vendita. Sono due fatti distinti. Se cambia il listino, gli ordini passati mantengono lo stesso totale.
 
 ### Per gli esercizi di coding
 
@@ -84,7 +88,7 @@ SELECT DISTINCT total_cents FROM orders ORDER BY total_cents DESC LIMIT 1 OFFSET
 -- 2. Top-N per gruppo: l'ordine più recente di ogni cliente.
 SELECT customer_id, id FROM (
   SELECT customer_id, id,
-         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at DESC) AS rn
+         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at DESC, id DESC) AS rn
   FROM orders
 ) WHERE rn = 1;
 -- -> 1 105 · 2 104   (Grace non ha ordini: non compare)
@@ -92,7 +96,12 @@ SELECT customer_id, id FROM (
 -- 3. Duplicati: email presenti più volte (qui nessuna, grazie al vincolo UNIQUE).
 SELECT email, COUNT(*) FROM customers GROUP BY email HAVING COUNT(*) > 1;
 
--- 4. Crescita mese su mese.
+```
+
+Per le due query seguenti consideriamo vendite gli ordini pagati o già spediti. L'ordine annullato `105` e quello in attesa `102` restano esclusi.
+
+```sql
+-- 4. Crescita tra mesi con vendite.
 WITH m AS (
   SELECT strftime('%Y-%m', created_at) AS month, SUM(total_cents) AS revenue
   FROM orders WHERE status IN ('paid', 'shipped') GROUP BY month
@@ -106,8 +115,10 @@ FROM m;
 -- 5. Prodotti più venduti per quantità.
 SELECT p.sku, SUM(oi.quantity) AS units
 FROM order_items AS oi JOIN products AS p ON p.id = oi.product_id
-GROUP BY p.sku ORDER BY units DESC;
--- -> MUG-2 4 · PEN-3 2 · BAG-4 1
+JOIN orders AS o ON o.id = oi.order_id
+WHERE o.status IN ('paid', 'shipped')
+GROUP BY p.sku ORDER BY units DESC, p.sku;
+-- -> MUG-2 3 · BAG-4 1 · PEN-3 1
 ```
 
 Altri da conoscere: *gaps and islands* (giorni consecutivi con ordini: `date - ROW_NUMBER()` è costante dentro un'isola), retention per coorte, mediana con le window function.
@@ -178,11 +189,12 @@ Calcolano un valore su un gruppo di righe correlate (la *finestra*) **senza fond
 
 ```sql
 SELECT customer_id, id, total_cents,
-       ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at) AS nth_order,
-       SUM(total_cents) OVER (PARTITION BY customer_id ORDER BY created_at) AS running_cents,
-       LAG(created_at) OVER (PARTITION BY customer_id ORDER BY created_at) AS previous_order_at
+       ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at, id) AS nth_order,
+       SUM(total_cents) OVER (PARTITION BY customer_id ORDER BY created_at, id) AS running_cents,
+       LAG(created_at) OVER (PARTITION BY customer_id ORDER BY created_at, id) AS previous_order_at
 FROM orders
-WHERE status <> 'cancelled';
+WHERE status <> 'cancelled'
+ORDER BY customer_id, created_at, id;  -- id risolve i pareggi di data
 ```
 
 | Funzione | Su valori pari (es. 100, 100, 90) |
@@ -212,11 +224,16 @@ Il `WHERE status = 'pending'` nell'`UPDATE` è una forma di **concorrenza ottimi
 
 ```sql
 BEGIN;
-UPDATE products SET stock = stock - 1 WHERE id = 3 AND stock >= 1;  -- decremento atomico, mai sotto zero
-INSERT INTO orders VALUES (106, 3, 'pending', 4500, '2026-10-25T10:00:00Z');
-INSERT INTO order_items VALUES (106, 3, 1, 4500);
-COMMIT;  -- con un errore in mezzo: ROLLBACK, e nessuna delle tre modifiche resta
+UPDATE products SET stock = stock - 1 WHERE id = 3 AND stock >= 1;
+-- changes() conta le righe modificate dall'istruzione immediatamente precedente in SQLite.
+INSERT INTO orders
+SELECT 106, 3, 'pending', 4500, '2026-10-25T10:00:00Z' WHERE changes() = 1;
+INSERT INTO order_items
+SELECT 106, 3, 1, 4500 WHERE changes() = 1;
+COMMIT;
 ```
+
+**Prova con scorte esaurite.** In un database di prova, imposta `stock = 0` per il prodotto `3` prima della transazione. L'`UPDATE` modifica zero righe e i due `INSERT` saltano l'ordine. Un aggiornamento di zero righe è un esito valido. Se invece un'istruzione fallisce, l'applicazione deve interrompere la sequenza ed eseguire `ROLLBACK`.
 
 | Livello | Dirty read | Non-repeatable read | Phantom |
 |---|---|---|---|
@@ -239,7 +256,7 @@ SELECT id, created_at FROM orders WHERE customer_id = 1 ORDER BY created_at DESC
 --    "covering": id è il rowid, quindi l'indice contiene già tutte le colonne richieste
 ```
 
-- **Indice composito:** vale la regola del **prefisso più a sinistra**. `(customer_id, created_at)` serve per `WHERE customer_id = ?` (con o senza ordinamento per data), non per `WHERE created_at > ?` da solo.
+- **Indice composito.** `(customer_id, created_at)` è utile per gli ordini di un cliente ordinati per data. Una ricerca solo per data può richiedere un indice diverso. Verifica il piano sul dataset reale.
 - **Covering index:** se contiene tutte le colonne richieste, il motore non legge la tabella.
 - Gli indici funzionano male su colonne poco **selettive** (es. un booleano) e su funzioni della colonna (`WHERE lower(email) = ?` richiede un indice su espressione).
 - Ogni indice rallenta `INSERT`/`UPDATE` e occupa spazio: indicizza in base alle query reali.
@@ -284,16 +301,16 @@ assert rows == []  # il parametro è trattato come semplice testo
 - **`DELETE` vs `TRUNCATE` vs `DROP`?** `DELETE` rimuove righe (anche con `WHERE`), una per una e in transazione; `TRUNCATE` svuota la tabella velocemente senza `WHERE` (in SQLite non esiste: si usa `DELETE` senza filtro); `DROP` elimina la tabella stessa.
 
 **Intermedio**
-- **Come viene eseguita logicamente una query?** `FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT`. Spiega perché gli alias del `SELECT` non sono visibili nel `WHERE`.
+- **Perché Grace scompare se sposto il filtro sullo stato da `ON` a `WHERE`?** Dopo il `LEFT JOIN` Grace ha `NULL` nelle colonne dell'ordine. Il filtro nel `WHERE` scarta quella riga. In `ON` limita gli abbinamenti e conserva la cliente.
 - **Window function vs `GROUP BY`?** `GROUP BY` collassa le righe in una per gruppo; le window function aggiungono un valore calcolato a ogni riga.
-- **Perché `NOT IN` con i NULL è pericoloso?** `x NOT IN (1, NULL)` vale `NULL`, mai `TRUE`: la query restituisce zero righe. Si usa `NOT EXISTS`.
+- **Perché `NOT IN (1, NULL)` può svuotare il risultato?** Per `1` la condizione è falsa. Per `2` è sconosciuta. Il `WHERE` conserva solo le righe per cui la condizione è vera. Per verificare l'assenza di una corrispondenza usa `NOT EXISTS`.
 - **Come scegli un indice composito?** Prima le colonne in uguaglianza, poi quelle di range o di ordinamento, seguendo le query reali. Si verifica con `EXPLAIN`.
 - **Cos'è il problema N+1?** Una query per la lista e una per ogni elemento; si risolve con join, `IN` o eager loading dell'ORM.
 - **Subquery correlata vs non correlata?** La non correlata si valuta una sola volta; la correlata dipende dalla riga esterna e viene valutata per ogni riga, ma spesso il planner la riscrive come join.
 - **Terzo valore più alto senza window function?** `SELECT DISTINCT total_cents FROM orders ORDER BY total_cents DESC LIMIT 1 OFFSET 2`, oppure una subquery: il valore per cui esistono esattamente due valori distinti maggiori.
 
 **Avanzato**
-- **Livelli di isolamento e anomalie?** Ogni livello elimina un'anomalia in più (dirty, non-repeatable, phantom) a costo di più lock o di più conflitti. PostgreSQL usa MVCC: chi legge non blocca chi scrive.
+- **Due letture nella stessa transazione vedono sempre gli stessi dati?** In PostgreSQL con `Read Committed` la seconda può vedere modifiche confermate nel frattempo da altri. Con `Repeatable Read` entrambe usano la stessa fotografia dei dati.
 - **Come eviti un lost update?** Con update atomici (`SET stock = stock - 1 WHERE stock >= 1`), con lock pessimistico (`FOR UPDATE`) o con lock ottimistico (colonna `version` controllata nel `WHERE`).
 - **Quando denormalizzare?** Quando le letture dominano e i join costano troppo, o per conservare dati storici (il prezzo al momento dell'ordine). Il prezzo da pagare è mantenere coerenti le copie.
 - **Perché la paginazione con `OFFSET` rallenta?** Il database deve comunque leggere e scartare le righe saltate; la paginazione keyset usa l'indice per ripartire direttamente dall'ultima chiave.

@@ -1,14 +1,14 @@
 # Bioinformatica
 
 > Biologia, formati e algoritmi essenziali per un informatico senza studi biologici che si prepara a un ruolo in bioinformatica o AI for biology. Solo concetti e analisi di dati: nessuna procedura di laboratorio.
-> Collegate: [Python](../Languages/Python.md) · [Programmazione dinamica](../Fundamentals/Pattern%20algoritmici.md#programmazione-dinamica) · [Data Science](Data%20Science.md)
+> Collegate: [Python](../Languages/Python.md) · [Programmazione dinamica](../Fundamentals/Algoritmi%20e%20pattern.md#programmazione-dinamica) · [Data Science](Data%20Science.md)
 
 ## Modello mentale
 
 - Il **DNA** è una sequenza su un alfabeto di 4 basi (`A`, `C`, `G`, `T`), a doppio filamento: `A` si appaia con `T`, `C` con `G`. Un filamento si legge nella direzione 5'→3'.
-- **Dogma centrale (semplificato):** DNA → (trascrizione) → RNA → (traduzione) → proteina. Ogni tripletta di basi (**codone**) codifica un amminoacido. Esistono molte eccezioni e regolazioni.
+- **Dal DNA alle proteine.** La trascrizione produce RNA. Durante la traduzione, un [codone](https://www.genome.gov/genetics-glossary/Codon) di tre basi dell'RNA messaggero può specificare un amminoacido o segnalare la fine della traduzione. Alcuni RNA svolgono direttamente la loro funzione.
 - Un **genoma** è l'intero DNA di un organismo; un **gene** è una regione che produce un prodotto funzionale; una **variante** è una differenza rispetto a un genoma di riferimento (non necessariamente dannosa).
-- I sequenziatori non leggono un genoma intero: producono milioni di **read** (frammenti corti con errori) che vanno **allineati** a un riferimento o **assemblati**.
+- Una **read** è una lettura prodotta da uno strumento di sequenziamento. Lunghezza e qualità variano con la tecnologia. Una lettura può contenere errori.
 - Gran parte del lavoro è **ingegneria dei dati**: file enormi, formati standard, pipeline riproducibili, controllo qualità.
 - I dati biologici sono rumorosi e pieni di confondenti (lotto di laboratorio, strumento, paziente): la metodologia conta più del modello.
 
@@ -155,7 +155,7 @@ L'RNA-seq misura l'**espressione genica**: quante read cadono su ogni gene, in o
 - **Perché la binomiale negativa:** i conteggi sono interi e **sovradispersi**. Tra repliche biologiche la varianza supera la media, mentre la Poisson le assume uguali: sottostimerebbe la variabilità e darebbe troppi falsi positivi. Con poche repliche (spesso 3 per gruppo) i metodi stimano la dispersione "prendendo in prestito" informazione dagli altri geni.
 - **Le repliche biologiche** (individui diversi) contano più della profondità di sequenziamento: senza repliche non si può stimare la variabilità.
 
-**Test multipli.** 20 000 geni testati ad α = 0,05 danno circa 1 000 falsi positivi anche se non cambia nulla. **Bonferroni** (soglia α/m) evita anche un solo falso positivo, ma perde molte scoperte vere. **Benjamini-Hochberg** controlla la **FDR** (*false discovery rate*): la quota attesa di falsi positivi tra i risultati significativi.
+**Test multipli.** Se tutte le 20 000 ipotesi nulle sono vere e ciascun test ha probabilità di falso positivo del 5%, ci si aspettano 1 000 falsi positivi. Con Bonferroni si usa una soglia di `0,05 / 20 000` per limitare al 5% la probabilità di almeno un falso positivo nell'intera famiglia. Benjamini-Hochberg controlla, sotto le sue ipotesi, la quota media di falsi positivi tra i risultati dichiarati significativi ([FDR](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/p.adjust.html)).
 
 ```python
 def benjamini_hochberg(p_values: dict[str, float], fdr: float = 0.05) -> list[str]:
@@ -203,7 +203,7 @@ In pratica si leggono i **p-value aggiustati** (`padj` in DESeq2) insieme all'ef
 - **Cos'è la copertura e perché conta?** Il numero medio di read per posizione. Con copertura bassa non si distingue una variante vera da un errore di sequenziamento.
 - **Come è fatta una pipeline RNA-seq?** QC e trimming → allineamento splice-aware (STAR) o pseudo-allineamento (Salmon) → matrice dei conteggi per gene → espressione differenziale (DESeq2/edgeR) → correzione FDR → arricchimento funzionale. Con le scelte da motivare: numero di repliche, controllo del batch effect, soglie su `padj` e fold change.
 - **Perché DESeq2 usa la binomiale negativa e non la Poisson?** Perché i conteggi tra repliche biologiche sono sovradispersi (varianza > media); la Poisson sottostimerebbe la varianza e produrrebbe troppi falsi positivi.
-- **Perché correggere per test multipli? Bonferroni o FDR?** Testando migliaia di geni, un α del 5% produce centinaia di falsi positivi. Bonferroni controlla la probabilità di anche un solo errore ed è troppo conservativa; Benjamini-Hochberg controlla la quota di falsi positivi tra le scoperte ed è lo standard in genomica.
+- **Una FDR del 5% garantisce esattamente cinque errori su cento risultati?** No. È un controllo sulla proporzione attesa di false scoperte in esperimenti ripetuti. Il numero effettivo in una singola analisi può variare.
 - **Cos'è un batch effect?** Una variazione tecnica sistematica tra lotti. Si previene con un disegno sperimentale bilanciato e si corregge con metodi specifici; altrimenti i modelli imparano il lotto invece della biologia.
 
 **Avanzato**
@@ -212,6 +212,8 @@ In pratica si leggono i **p-value aggiustati** (`padj` in DESeq2) insieme all'ef
 - **Perché i dati genomici richiedono tutele particolari?** Sono identificativi in modo permanente, rivelano informazioni anche sui familiari e possono essere re-identificati incrociando banche dati pubbliche.
 
 ## Approfondisci
+
+- [Introduzione EMBL-EBI](https://www.ebi.ac.uk/training/online/courses/bioinformatics-terrified/) per orientarsi fra i termini e i tipi di dati.
 
 - [Rosalind](https://rosalind.info/problems/list-view/) — esercizi di bioinformatica in stile coding
 - [Biopython Tutorial](https://biopython.org/docs/latest/Tutorial/) · [SAM/BAM e VCF specs](https://samtools.github.io/hts-specs/)

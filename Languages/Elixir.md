@@ -1,14 +1,14 @@
 # Elixir
 
 > Linguaggio funzionale sulla **BEAM**, la VM di Erlang: concorrenza a milioni di processi leggeri, tolleranza ai guasti, sistemi sempre attivi (chat, realtime, IoT, backend con Phoenix).
-> Collegate: [Pattern algoritmici](../Fundamentals/Pattern%20algoritmici.md) · [Web e HTTP](../Web/Web%20e%20HTTP.md)
+> Collegate: [Algoritmi e pattern](../Fundamentals/Algoritmi%20e%20pattern.md) · [Web e HTTP](../Fundamentals/Web%20e%20HTTP.md)
 
 ## Modello mentale
 
 - **Immutabilità:** i dati non cambiano mai. "Modificare" una mappa restituisce una nuova mappa (condividendo internamente la struttura invariata).
-- **`=` è pattern matching**, non assegnazione: verifica che il lato destro abbia la forma del sinistro e lega le variabili. Una variabile può essere *rilegata*, ma il valore precedente non cambia.
-- **Processi BEAM**, non thread del sistema operativo: costano pochi KB, sono isolati (nessuna memoria condivisa), comunicano **solo con messaggi** e hanno ciascuno il proprio garbage collector.
-- Lo **scheduler** della BEAM è preemptive (a riduzioni) con uno scheduler per core: un processo lento non blocca gli altri, quindi la latenza resta prevedibile.
+- Con `=` Elixir confronta la forma del valore a destra con il **pattern** a sinistra e lega i nomi alle parti corrispondenti. Puoi riutilizzare un nome per un nuovo valore. Con `^` richiedi che il valore coincida con quello già associato al nome.
+- I **processi BEAM** sono unità di lavoro leggere e isolate. Comunicano con messaggi e hanno ciascuno una propria raccolta della memoria. Tabelle ETS permettono anche di condividere dati tra processi.
+- Lo **scheduler** assegna a ciascun processo un turno di esecuzione. Quando il processo esaurisce il proprio budget di operazioni (*riduzioni*), lascia spazio ad altri processi.
 - **"Let it crash":** invece di difendersi da ogni errore, un processo può morire; un **supervisor** lo riavvia in uno stato pulito.
 - **OTP** è la libreria standard di astrazioni affidabili: GenServer, Supervisor, Application.
 - Gli errori attesi sono **valori** (`{:ok, x}` / `{:error, reason}`); le eccezioni restano per i casi davvero eccezionali.
@@ -288,7 +288,7 @@ end
 ## Domande da colloquio
 
 **Base**
-- **Cosa significa che `=` è un match?** Verifica che il lato destro corrisponda al pattern di sinistra e lega le variabili; se non corrisponde solleva `MatchError`.
+- **Con `id = 7`, cosa succede se eseguo `{:ok, ^id} = {:ok, 8}`?** Ottengo `MatchError` perché `^id` richiede proprio `7`. Senza `^`, `id` verrebbe associato a `8`.
 - **Lista vs tupla?** La lista è concatenata (prepend `O(1)`, accesso `O(n)`), adatta a collezioni di dimensione variabile; la tupla è contigua (accesso `O(1)`), adatta a gruppi fissi come `{:ok, value}`.
 - **A cosa serve la pipe?** Passa il risultato a sinistra come primo argomento della funzione a destra, rendendo leggibili le trasformazioni in sequenza.
 
@@ -301,12 +301,12 @@ end
 - **Come è strutturata un'app Phoenix?** Endpoint → router → controller o LiveView, con la logica di dominio nei **context** (moduli come `Shop.Orders`), separati dal livello web.
 
 **Avanzato**
-- **Cosa significa "let it crash"?** Non scrivere codice difensivo per ogni errore imprevisto: lascia che il processo muoia e che il supervisor lo riavvii in uno stato noto. L'isolamento dei processi impedisce che il guasto si propaghi.
+- **Dopo un riavvio ritrovo lo stato di un GenServer?** Il processo riparte da `init/1`. Se il carrello deve sopravvivere al riavvio, salvalo fuori dal processo e ricaricalo all'avvio.
 - **Un worker continua a crashare: cosa succede?** Il supervisor lo riavvia finché non supera `max_restarts` in `max_seconds`; poi termina anch'esso e l'errore risale l'albero. Si indaga con i log del crash e, su un nodo live, con `:observer` o `Process.info/2` (lunghezza della mailbox, memoria).
 - **Supervisor o DynamicSupervisor?** Il primo per figli noti all'avvio (cache, pool, repository); il secondo per processi creati e distrutti a runtime (una sessione, un job), di solito insieme al Registry.
 - **Perché la BEAM ha latenze prevedibili?** Lo scheduling è preemptive per riduzioni e il GC lavora per singolo processo, senza pause globali "stop the world".
 - **Quando un GenServer è un collo di bottiglia?** Quando molti client lo chiamano: serializza tutto. Le soluzioni sono ETS per le letture concorrenti, il partizionamento in più processi o un pool.
-- **Come funziona la TCO?** Se la chiamata ricorsiva è l'ultima operazione, il frame corrente viene riutilizzato: la ricorsione con accumulatore usa memoria costante.
+- **Una ricorsione in coda usa sempre memoria costante?** La chiamata finale consente di riusare lo spazio sullo stack. Un accumulatore che contiene una lista di `n` risultati occupa comunque `O(n)` memoria.
 - **Quali sono i limiti di prestazioni da tenere a mente?** Creare processi costa poco, ma i messaggi vengono copiati tra processi (i binari grandi no: sono condivisi tramite riferimento); il calcolo numerico intensivo è lento rispetto al codice nativo (si delega a NIF o Nx).
 
 ## Approfondisci

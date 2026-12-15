@@ -1,13 +1,11 @@
 # Recipe: report vendite (CSV → pandas → SQLite → SQL)
 
 > Una piccola pipeline ETL: pulisci un export di ordini sporco con pandas, caricalo in SQLite e produci il report con SQL.
-> Concetti in: [Data Science](../Data%20%26%20AI/Data%20Science.md) · [SQL](../Languages/SQL.md) · [Python](../Languages/Python.md)
+> Concetti in: [Data Science](../Data%20%26%20AI/Data%20Science.md) · [SQL](../Fundamentals/SQL.md) · [Python](../Languages/Python.md)
 
-## Cosa impari
+## Prima di eseguire il report
 
-- Separare **extract → clean → load → report** in funzioni piccole e testabili.
-- Pulizia difensiva: tipi, duplicati, testo incoerente, valori non validi, **senza** imputare alla cieca.
-- Quando conviene pandas (pulizia, trasformazioni) e quando SQL (aggregazioni ripetibili e condivisibili).
+Quanto ha incassato Milano a settembre? Nel CSV l'ordine `1002` compare due volte, ha la città scritta con spazi e lo stato in maiuscolo. Il risultato atteso è **3 799 centesimi** per due ordini distinti. Usa questo numero per controllare ogni passaggio.
 
 ## Struttura
 
@@ -45,23 +43,35 @@ from pathlib import Path
 import pandas as pd
 
 def extract(path: Path) -> pd.DataFrame:
-    return pd.read_csv(path, dtype={"order_id": "int64"}, parse_dates=["created_at"])
+    return pd.read_csv(path, dtype={"order_id": "int64", "amount": "string"}, parse_dates=["created_at"])
 
+```
+
+Accettiamo importi non negativi con un punto e due cifre decimali, come nel CSV del negozio. Leggiamo l'importo come testo per conservare i centesimi esatti. Due righe diverse con lo stesso ID richiedono una decisione sulla fonte corretta.
+
+```python
+# continua report.py
 def clean(raw: pd.DataFrame) -> pd.DataFrame:
-    df = raw.drop_duplicates("order_id").assign(
-        city=lambda d: d.city.str.strip().str.title(),       # " milano " -> "Milano"
-        status=lambda d: d.status.str.strip().str.lower(),
-        amount=lambda d: pd.to_numeric(d.amount, errors="coerce"),  # "n/d" -> NaN
-    )
-    invalid = df.amount.isna() | (df.amount < 0)
-    if invalid.any():  # non imputiamo: segnaliamo e scartiamo
-        print(f"Scartati {invalid.sum()} ordini con importo non valido: {df.order_id[invalid].tolist()}")
-    return (
-        df[~invalid]
-        .assign(amount_cents=lambda d: (d.amount * 100).round().astype("int64"))  # denaro in centesimi
-        .drop(columns="amount")
-    )
+    df = raw.drop_duplicates().copy()  # elimina solo copie identiche
+    if df.order_id.duplicated().any():
+        raise ValueError("Ordini diversi con lo stesso ID")
+    df["city"] = df.city.str.strip().str.title()
+    df["status"] = df.status.str.strip().str.lower()
+    amounts = df.amount.astype("string").str.strip()
+    valid = amounts.str.fullmatch(r"[0-9]+\.[0-9]{2}", na=False)
+    if not valid.all():
+        rejected = df.loc[valid.eq(False), "order_id"].tolist()
+        print(f"Scartati {len(rejected)} ordini con importo non valido: {rejected}")
+    result = df.loc[valid].copy()
+    # "25.99" → "2599" → 2599. Un valore come "25.999" viene scartato.
+    result["amount_cents"] = amounts[valid].str.replace(".", "", regex=False).astype("int64")
+    return result.drop(columns="amount")
+```
 
+Copia anche il blocco seguente nello stesso file. `replace` ricrea la tabella del report a ogni esecuzione. Dedica `sales.db` a questa prova perché la tabella precedente viene sostituita.
+
+```python
+# continua report.py
 def load(df: pd.DataFrame, conn: sqlite3.Connection) -> None:
     df.assign(created_at=df.created_at.dt.strftime("%Y-%m-%d")).to_sql(
         "orders", conn, if_exists="replace", index=False)
@@ -77,17 +87,20 @@ SELECT strftime('%Y-%m', created_at) AS month,
 FROM orders
 WHERE status = 'paid'
 GROUP BY month, city
-ORDER BY month, revenue_cents DESC
+ORDER BY month, revenue_cents DESC, city
 """
 
 def report(conn: sqlite3.Connection) -> pd.DataFrame:
     return pd.read_sql(REPORT_SQL, conn)
 
+```
+
+```python
+# continua report.py
 def main() -> None:
     df = clean(extract(Path("data/orders.csv")))
     with closing(sqlite3.connect("sales.db")) as conn:
-        with conn:  # transazione: il caricamento è tutto o niente
-            load(df, conn)
+        load(df, conn)
         result = report(conn)
     print(result.to_string(index=False))
     result.to_csv("revenue_by_month_city.csv", index=False)
@@ -106,9 +119,9 @@ Scartati 2 ordini con importo non valido: [1003, 1005]
 2026-10   Roma       1           1820
 ```
 
-## La query, verificabile da sola
+## Verifica in SQLite
 
-Dopo la pulizia, la tabella `orders` contiene queste righe. Puoi eseguire il report direttamente in `sqlite3`:
+Per provare solo SQL, esegui il blocco in un **database vuoto** e poi incolla la `SELECT` di `REPORT_SQL`. Se hai già eseguito lo script, apri `sales.db` e salta `CREATE` e `INSERT`. La query aggiuntiva in fondo trova chi ha acquistato in più mesi.
 
 ```sql
 CREATE TABLE orders (order_id INT, customer_email TEXT, city TEXT, status TEXT,
@@ -152,6 +165,8 @@ def test_clean_normalizes_and_drops_invalid_rows():
 
 ## Come eseguirlo
 
+Unisci i blocchi di `report.py` nell'ordine indicato. Parti dalla cartella `sales-report`. In PowerShell crea l'ambiente con `python -m venv .venv` e attivalo con `.\.venv\Scripts\Activate.ps1`. In Bash usa la prima riga qui sotto.
+
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install pandas pytest
@@ -172,5 +187,5 @@ pytest -q
 - **Pulizia esplicita e tracciata:** le righe non valide vengono contate e riportate, non imputate in silenzio.
 - **Centesimi interi** nel database per evitare errori di arrotondamento dei float.
 - **pandas per trasformare, SQL per aggregare:** la query del report è leggibile, versionabile e riusabile da altri strumenti (BI, dashboard).
-- **Idempotenza:** rieseguire la pipeline produce lo stesso risultato (`replace` + transazione); con il caricamento incrementale servirebbe un upsert.
-- **Funzioni pure e piccole** → testabili senza file né database.
+- **Ripetibilità.** A parità di CSV il report ha gli stessi totali. Se il caricamento fallisce, `to_sql` con una connessione `sqlite3` non garantisce di recuperare la tabella precedente.
+- **Test.** `clean` si verifica con un DataFrame in memoria. Per controllare anche la query, passa a `load` e `report` la stessa connessione SQLite in memoria.

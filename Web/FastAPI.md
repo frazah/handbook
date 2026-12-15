@@ -1,7 +1,7 @@
 # FastAPI
 
 > Framework Python per API HTTP: definisci gli endpoint con funzioni tipizzate e ottieni validazione, serializzazione e documentazione OpenAPI automatiche.
-> Prerequisiti: [Python](../Languages/Python.md) · [Web e HTTP](Web%20e%20HTTP.md) · Collegate: [SQL](../Languages/SQL.md) · [Recipe React + FastAPI](../Recipes/React%20%2B%20FastAPI.md)
+> Prerequisiti: [Python](../Languages/Python.md) · [Web e HTTP](../Fundamentals/Web%20e%20HTTP.md) · Collegate: [SQL](../Fundamentals/SQL.md) · [Recipe React + FastAPI](../Recipes/React%20%2B%20FastAPI.md)
 
 ## Modello mentale
 
@@ -9,7 +9,7 @@
 - I **type hint sono il contratto**: dalla firma della funzione FastAPI capisce da dove leggere ogni parametro (path, query, body), lo valida, lo converte e genera la documentazione su `/docs`.
 - Input non valido → **422** automatico con il dettaglio dell'errore, senza scrivere codice di validazione.
 - La **dependency injection** (`Depends`) fornisce a ogni richiesta le risorse condivise (connessione DB, utente autenticato, configurazione) ed è il punto in cui i test le sostituiscono.
-- `async def` gira nell'**event loop**; `def` viene eseguita in un **threadpool**. Un'operazione bloccante dentro `async def` blocca tutte le richieste.
+- Per gli endpoint FastAPI esegue `async def` nel ciclo che gestisce le operazioni concorrenti (*event loop*) e `def` in un gruppo di thread (*thread pool*). Una chiamata bloccante nel ciclo ritarda le altre richieste servite dallo stesso ciclo.
 - `response_model` filtra l'output: è la tua garanzia di non esporre campi interni.
 
 ## Sintassi al volo
@@ -60,6 +60,8 @@ API Pydantic v2: `model.model_dump()`, `Model.model_validate(data)`, `model_conf
 
 ## Endpoint e dipendenze
 
+Segui `GET /orders?status=paid`. FastAPI valida il filtro, ottiene la connessione da `get_db`, poi chiama `list_orders`. L'esempio presuppone che `shop.db` contenga la tabella `orders` della [scheda SQL](../Fundamentals/SQL.md#schema-di-riferimento). Per una versione che crea il database e include i test, usa la [dashboard](../Recipes/React%20%2B%20FastAPI.md).
+
 ```python
 # illustrativo: richiede fastapi; continua dai modelli sopra
 import sqlite3
@@ -73,11 +75,15 @@ def get_db() -> Iterator[sqlite3.Connection]:
     conn = sqlite3.connect("shop.db", check_same_thread=False)  # def -> eseguita nel threadpool
     conn.row_factory = sqlite3.Row
     try:
-        yield conn       # il codice dopo yield gira a risposta completata: chiusura garantita
+        yield conn  # la funzione dell'endpoint riceve questa connessione
     finally:
         conn.close()
 
 Db = Annotated[sqlite3.Connection, Depends(get_db)]
+```
+
+```python
+# continua dall'esempio precedente. Le due rotte condividono la dipendenza Db.
 
 @app.get("/orders", response_model=list[OrderRead])
 def list_orders(db: Db, status: Status | None = None, limit: int = Query(20, ge=1, le=100)):
@@ -108,7 +114,7 @@ def update_status(order_id: int, payload: OrderStatusUpdate, db: Db):
 | `async def` | usi librerie async (`httpx.AsyncClient`, `asyncpg`, SQLAlchemy async) | **niente** chiamate bloccanti (`requests`, `time.sleep`, `sqlite3`) |
 | `def` | usi librerie sincrone (sqlite3, `requests`, SQLAlchemy sync) | gira nel threadpool: concorrenza limitata dalla dimensione del pool |
 
-Nel dubbio usa `def`: è sicuro. Un `async def` con codice bloccante è il bug di prestazioni più comune in FastAPI.
+Con `sqlite3` usa `def` per l'endpoint. Per una chiamata di rete con `httpx.AsyncClient` usa `async def` e `await`. Anche una normale funzione di supporto chiamata direttamente da un endpoint asincrono gira nello stesso thread dell'endpoint.
 
 ## Errori
 
@@ -128,7 +134,7 @@ async def out_of_stock_handler(request: Request, exc: OutOfStockError) -> JSONRe
     return JSONResponse(status_code=409, content={"title": "Prodotto esaurito", "sku": exc.sku})
 ```
 
-Così la logica di dominio non conosce HTTP, e il formato degli errori resta coerente (vedi [Problem Details](Web%20e%20HTTP.md#design-di-api-rest)).
+Così la logica di dominio non conosce HTTP, e il formato degli errori resta coerente (vedi [Problem Details](../Fundamentals/Web%20e%20HTTP.md#design-di-api-rest)).
 
 ## Organizzazione del progetto
 
@@ -145,14 +151,14 @@ tests/
 ```
 
 ```python
-# illustrativo: app/main.py
+# illustrativo: app/main.py, richiede fastapi, pydantic-settings e il router del progetto
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic_settings import BaseSettings
 from app.routers import orders
 
-class Settings(BaseSettings):        # legge le variabili d'ambiente (e .env)
+class Settings(BaseSettings):        # legge le variabili d'ambiente
     database_url: str = "sqlite:///shop.db"
     allowed_origins: list[str] = ["http://localhost:5173"]
 
@@ -174,7 +180,7 @@ Per il database in un progetto reale: **SQLAlchemy 2.0** (ORM o Core) con migraz
 
 ## Autenticazione
 
-Schema tipico: login con username e password → il server verifica l'hash (argon2/bcrypt) → emette un **JWT** a scadenza breve → il client lo invia in `Authorization: Bearer`. Concetti e trade-off in [Web e HTTP](Web%20e%20HTTP.md#cookie-sessioni-e-token).
+Schema tipico: login con username e password → il server verifica l'hash (argon2/bcrypt) → emette un **JWT** a scadenza breve → il client lo invia in `Authorization: Bearer`. Concetti e trade-off in [Web e HTTP](../Fundamentals/Web%20e%20HTTP.md#cookie-sessioni-e-token).
 
 ```python
 # illustrativo: richiede fastapi + PyJWT
@@ -203,7 +209,7 @@ def get_current_user_id(token: Annotated[str, Depends(oauth2_scheme)]) -> int:
 Per lavoro leggero *dopo* la risposta (email di conferma). Per lavoro pesante o che deve sopravvivere a un riavvio usa una coda vera (Celery, RQ, arq).
 
 ```python
-# illustrativo: richiede fastapi
+# illustrativo: richiede app, OrderCreate e Db delle rotte, più save_order e send_confirmation_email
 from fastapi import BackgroundTasks
 
 @app.post("/orders", status_code=201)
@@ -215,33 +221,35 @@ def create_order(payload: OrderCreate, background: BackgroundTasks, db: Db):
 
 ## Test
 
-`TestClient` esegue l'app in memoria, senza server. `app.dependency_overrides` sostituisce le dipendenze (database di test, utente finto).
+Per una prova autonoma, salva i modelli, la dipendenza e le due rotte iniziali in `main.py`. Metti `test_orders.py` accanto al file e lancia `python -m pytest -q`. `TestClient` esegue l'app in memoria. Sostituisci `get_db` solo durante il test, così non servono file di dati.
 
 ```python
-# illustrativo: tests/test_orders.py, richiede fastapi + httpx + pytest
+# test_orders.py, richiede fastapi, httpx, pytest ed email-validator
 import sqlite3
+from contextlib import closing
 from fastapi.testclient import TestClient
-from app.main import app
-from app.db import get_db
+from main import app, get_db
 
 def override_db():
-    conn = sqlite3.connect(":memory:", check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    conn.execute("CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, total_cents INT)")
-    conn.execute("INSERT INTO orders VALUES (101, 'paid', 2598)")
-    yield conn
+    with closing(sqlite3.connect(":memory:", check_same_thread=False)) as conn:
+        conn.row_factory = sqlite3.Row
+        conn.execute("CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, total_cents INT)")
+        conn.executemany("INSERT INTO orders VALUES (?, ?, ?)", [(101, "paid", 2598), (102, "pending", 250)])
+        yield conn
 
-app.dependency_overrides[get_db] = override_db
-client = TestClient(app)
-
-def test_list_paid_orders():
-    response = client.get("/orders", params={"status": "paid"})
-    assert response.status_code == 200
-    assert response.json() == [{"id": 101, "status": "paid", "total_cents": 2598}]
-
-def test_invalid_status_is_422():
-    assert client.get("/orders", params={"status": "lost"}).status_code == 422
+def test_filter_and_validation():
+    app.dependency_overrides[get_db] = override_db
+    try:
+        with TestClient(app) as client:
+            response = client.get("/orders", params={"status": "paid"})
+            assert response.status_code == 200
+            assert response.json() == [{"id": 101, "status": "paid", "total_cents": 2598}]
+            assert client.get("/orders", params={"status": "lost"}).status_code == 422
+    finally:
+        del app.dependency_overrides[get_db]
 ```
+
+Il secondo ordine è intenzionale. Con un solo ordine già pagato, il test passerebbe anche se la query ignorasse il filtro.
 
 ## Deploy
 
@@ -259,7 +267,7 @@ def test_invalid_status_is_422():
 - **Da dove vengono `/docs` e `/redoc`?** FastAPI genera uno schema OpenAPI da percorsi, parametri e modelli Pydantic; Swagger UI e ReDoc lo visualizzano.
 
 **Intermedio**
-- **`async def` o `def`?** `async def` solo se tutto ciò che chiami è non bloccante; altrimenti `def`, che FastAPI esegue nel threadpool. Codice bloccante in `async def` congela tutte le richieste.
+- **Basta dichiarare `async def` per rendere asincrona una query SQLite?** No. `sqlite3` è sincrono. Nell'esempio delle rotte, FastAPI sposta il lavoro nel thread pool perché gli endpoint sono dichiarati con `def`.
 - **Come funziona `Depends`?** FastAPI risolve l'albero delle dipendenze per ogni richiesta, mette in cache i risultati condivisi e, per le dipendenze con `yield`, esegue la pulizia alla fine. Nei test si sostituiscono con `dependency_overrides`.
 - **Perché modelli separati Create/Read?** Per controllare cosa il client può impostare (niente `id` o `status` in input) e cosa vede (niente hash della password in output).
 - **Come gestisci le configurazioni?** Con `pydantic-settings`: variabili d'ambiente validate e tipizzate, un oggetto Settings fornito tramite dipendenza.

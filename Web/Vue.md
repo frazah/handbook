@@ -1,7 +1,7 @@
 # Vue 3 + TypeScript
 
 > Framework progressivo per interfacce: template HTML dichiarativi, **reattività automatica** e Single File Component (`.vue`) con template, logica e stile insieme.
-> Prerequisiti: [JavaScript](../Languages/JavaScript.md) · [TypeScript](../Languages/TypeScript.md) · Collegate: [React](React.md) (confronto in fondo) · [Web e HTTP](Web%20e%20HTTP.md)
+> Prerequisiti: [JavaScript](JavaScript.md) · [TypeScript](TypeScript.md) · Collegate: [React](React.md) (confronto in fondo) · [Web e HTTP](../Fundamentals/Web%20e%20HTTP.md)
 
 ## Modello mentale
 
@@ -84,24 +84,35 @@ const { page } = toRefs(filters);     // ✅ ref collegato a filters.page
 |---|---|
 | `computed` | valore **derivato** da altri dati: è in cache e si ricalcola solo se cambiano le dipendenze |
 | `watch(source, cb)` | **effetto collaterale** su un dato preciso, con accesso a valore nuovo e vecchio |
-| `watchEffect(cb)` | effetto che traccia automaticamente tutto ciò che legge |
+| `watchEffect(cb)` | traccia i dati reattivi letti durante l'esecuzione sincrona, fino al primo `await` |
 
 ```ts
 import { ref, watch } from "vue";
 
 const status = ref("paid");
 const orders = ref<{ id: number; totalCents: number }[]>([]);
+const error = ref<string | null>(null);
 
 // Ricarica gli ordini quando cambia il filtro; onCleanup annulla la richiesta precedente.
 watch(status, async (newStatus, _old, onCleanup) => {
   const controller = new AbortController();
   onCleanup(() => controller.abort());
-  const res = await fetch(`/api/orders?status=${newStatus}`, { signal: controller.signal });
-  orders.value = await res.json();
+  error.value = null;
+  try {
+    const res = await fetch(`/api/orders?status=${encodeURIComponent(newStatus)}`, {
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!controller.signal.aborted) orders.value = data;
+  } catch (e) {
+    // Cambiare filtro interrompe la vecchia richiesta. È un'azione prevista.
+    if (!controller.signal.aborted) error.value = String(e);
+  }
 }, { immediate: true }); // esegue anche al primo caricamento
 ```
 
-Errore comune: usare `watch` per calcolare un valore derivato. Se puoi esprimerlo come `computed`, usa `computed`.
+**Prova.** Imposta `status.value = 'shipped'` mentre la richiesta per `paid` è ancora in corso. Nel pannello *Network* la prima richiesta può apparire annullata. L'interfaccia deve mostrare soltanto l'esito della seconda.
 
 ## v-model sui componenti
 
@@ -241,12 +252,12 @@ router.beforeEach((to) => {  // navigation guard
 
 **Base**
 - **`v-if` vs `v-show`?** `v-if` crea e distrugge gli elementi (costo al toggle, nessun costo se falso); `v-show` li lascia nel DOM e cambia `display` (costo iniziale, toggle economico).
-- **Perché serve `:key` in `v-for`?** Per far riconoscere a Vue ogni elemento tra un aggiornamento e l'altro, evitando di riusare stato e DOM sull'elemento sbagliato.
+- **Dopo aver ordinato la tabella, una casella selezionata resta sulla riga sbagliata. Perché?** Con l'indice come `key`, Vue può riutilizzare la riga per un altro ordine. Scegli `:key="order.id"`.
 - **Come comunicano padre e figlio?** Props verso il basso, `emit` verso l'alto; `v-model` è una scorciatoia per prop + evento `update:modelValue`.
 
 **Intermedio**
 - **`ref` vs `reactive`?** `ref` funziona con qualsiasi valore e si legge con `.value`; `reactive` solo con oggetti, e perde la reattività se fai destructuring o lo riassegni.
-- **`computed` vs `watch`?** `computed` produce un valore derivato e lo mette in cache; `watch` esegue effetti collaterali (fetch, log, storage) quando un dato cambia.
+- **Il filtro degli ordini va in `computed` o in `watch`?** Se tutti gli ordini sono già in memoria, `computed` può ricavare quelli visibili. Se il filtro richiede una nuova chiamata al server, usa `watch` e annulla la richiesta precedente.
 - **Come funziona la reattività di Vue 3?** I Proxy intercettano letture (tracciamento delle dipendenze) e scritture (trigger degli effetti dipendenti). Vue 2 usava `Object.defineProperty`, che non vedeva le nuove proprietà né gli indici degli array.
 - **Composable vs mixin?** I composable rendono esplicita l'origine di ogni valore, evitano collisioni di nomi e si tipizzano bene; i mixin fondevano opzioni in modo implicito.
 - **Come carichi i dati di una route?** Con un composable o un `watch` sul parametro della route (con `immediate: true`), gestendo gli stati di caricamento, vuoto ed errore e annullando la richiesta precedente se il parametro cambia.

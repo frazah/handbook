@@ -1,12 +1,12 @@
 # Web e HTTP
 
 > I fondamenti che ogni colloquio frontend o backend dà per scontati: HTTP, caching, autenticazione, CORS, design di API REST, sicurezza.
-> Collegate: [FastAPI](FastAPI.md) · [React](React.md) · [Vue](Vue.md)
+> Collegate: [FastAPI](../Web/FastAPI.md) · [React](../Web/React.md) · [Vue](../Web/Vue.md)
 
 ## Modello mentale
 
 - HTTP è un protocollo **richiesta/risposta stateless**: ogni richiesta porta con sé tutto il necessario (cookie, token). Lo "stato" della sessione vive altrove.
-- Una richiesta = **metodo + URL + header + body opzionale**. Una risposta = **status code + header + body**.
+- La richiesta contiene metodo, destinazione, intestazioni e, se serve, un corpo. La risposta indica l'esito con un codice di stato. Alcune risposte, come `204`, non hanno corpo.
 - Gli header sono metadati che controllano il comportamento: formato (`Content-Type`), cache, autenticazione, CORS.
 - **HTTPS** = HTTP dentro TLS: cifratura, integrità e autenticità del server tramite certificato.
 - Il browser applica regole di sicurezza che `curl` ignora: **same-origin policy**, CORS, cookie `SameSite`. Molti "bug" di frontend nascono qui.
@@ -23,6 +23,8 @@
 ## Sintassi al volo
 
 ### Anatomia di uno scambio
+
+Leggi la richiesta e prevedi la risposta. Il client chiede due tazze. Il server assegna l'ID e calcola il totale usando il prezzo nel catalogo. Con un prezzo di 1 299 centesimi, `total_cents` deve valere `2598`.
 
 ```http
 POST /api/orders HTTP/1.1
@@ -47,12 +49,12 @@ Content-Type: application/json
 | Metodo | Uso | Safe | Idempotente |
 |---|---|---|---|
 | `GET` | leggere | ✅ | ✅ |
-| `POST` | creare, azioni | ❌ | ❌ |
+| `POST` | creare, azioni | ❌ | non garantito |
 | `PUT` | sostituire per intero | ❌ | ✅ |
 | `PATCH` | modificare in parte | ❌ | non garantito |
 | `DELETE` | eliminare | ❌ | ✅ |
 
-**Safe** = non modifica lo stato del server. **Idempotente** = ripetere la richiesta produce lo stesso stato finale, quindi un client può ritentarla senza rischi.
+**Safe** significa che il client chiede una lettura, anche se il server registra la visita nei log. **Idempotente** significa che ripetere una richiesta identica ha lo stesso effetto richiesto sul server. Il codice di risposta può cambiare. Vedi [RFC 9110, §9.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2).
 
 ### Status code da conoscere
 
@@ -155,7 +157,7 @@ Access-Control-Allow-Headers: content-type
 | Versioning | `/v1/orders` o header `Accept` |
 | Errori in formato coerente | RFC 9457 *Problem Details* |
 
-**Paginazione:** l'offset (`?offset=40&limit=20`) è semplice ma lento su tabelle grandi e instabile se arrivano nuove righe. Il **cursore** (`?after=101`, keyset) è stabile e veloce (vedi [SQL](../Languages/SQL.md#paginazione-keyset)).
+**Paginazione:** l'offset (`?offset=40&limit=20`) è semplice ma lento su tabelle grandi e instabile se arrivano nuove righe. Il **cursore** (`?after=101`, keyset) è stabile e veloce (vedi [SQL](SQL.md#paginazione-keyset)).
 
 **Idempotency key:** per `POST` non ripetibili (pagamenti) il client invia un `Idempotency-Key`; il server salva la risposta e, se riceve la stessa chiave, la restituisce senza ripetere l'operazione.
 
@@ -217,7 +219,7 @@ assert [bucket.allow() for _ in range(4)] == [True, True, True, False]
 |---|---|---|
 | **XSS** | JS malevolo iniettato nella pagina | escaping dell'output (React/Vue lo fanno di default), niente `innerHTML`/`v-html` con input utente, CSP, cookie `HttpOnly` |
 | **CSRF** | un sito terzo fa partire richieste con i cookie della vittima | `SameSite`, token anti-CSRF, token nell'header invece che nel cookie |
-| **SQL injection** | input concatenato nella query | query parametrizzate ([SQL](../Languages/SQL.md#sql-injection-e-query-parametrizzate)) |
+| **SQL injection** | input concatenato nella query | query parametrizzate ([SQL](SQL.md#sql-injection-e-query-parametrizzate)) |
 | **SSRF** | il server viene indotto a chiamare URL interni | allowlist di host, blocco degli IP privati |
 | **Broken access control** | accedere a `/orders/102` di un altro utente | verificare la proprietà della risorsa *a ogni richiesta* |
 | **Segreti esposti** | chiavi nel repo o nel bundle JS | variabili d'ambiente, secret manager, niente segreti nel frontend |
@@ -229,8 +231,8 @@ Le password non si cifrano: si salvano con un **hash lento con salt** (argon2, b
 **Base**
 - **Differenza tra 401 e 403?** 401: non so chi sei (autenticazione mancante o non valida). 403: so chi sei ma non hai il permesso.
 - **PUT vs PATCH?** PUT sostituisce l'intera risorsa ed è idempotente; PATCH applica modifiche parziali.
-- **Cos'è l'idempotenza e perché conta?** Ripetere la richiesta non cambia il risultato finale. Permette retry sicuri dopo un timeout di rete.
-- **Cosa succede quando digiti un URL?** DNS → TCP → TLS → richiesta HTTP → risposta → parsing e rendering, con le richieste aggiuntive per le risorse.
+- **Il primo `DELETE /orders/101` restituisce `204`, il secondo `404`. È ancora idempotente?** Sì, se dopo entrambe le richieste l'ordine è assente. La seconda risposta descrive una situazione già raggiunta.
+- **Perché ricaricare una pagina può richiedere meno scambi?** Il browser può avere ancora la risposta DNS, una connessione riutilizzabile e risorse fresche in cache. Verifica nella scheda *Network* quali richieste sono partite.
 - **Cosa rende un'API RESTful?** Risorse identificate da URL, metodi HTTP usati secondo la loro semantica, comunicazione stateless, rappresentazioni (JSON) e risposte che sfruttano status code e caching HTTP.
 
 **Intermedio**

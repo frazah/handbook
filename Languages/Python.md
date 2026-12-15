@@ -1,7 +1,7 @@
 # Python
 
 > Linguaggio per scripting, backend, dati e AI. Leggibile, "batteries included", tipizzazione dinamica con type hint opzionali.
-> Collegate: [Pattern algoritmici](../Fundamentals/Pattern%20algoritmici.md) · [FastAPI](../Web/FastAPI.md) · [Data Science](../Data%20%26%20AI/Data%20Science.md)
+> Collegate: [Algoritmi e pattern](../Fundamentals/Algoritmi%20e%20pattern.md) · [FastAPI](../Web/FastAPI.md) · [Data Science](../Data%20%26%20AI/Data%20Science.md)
 
 ## Modello mentale
 
@@ -10,7 +10,7 @@
 - Gli argomenti sono passati **per riferimento all'oggetto**: una funzione può mutare una lista ricevuta, ma riassegnare il parametro non tocca il chiamante.
 - Lo scope si risolve con la regola **LEGB**: Local → Enclosing → Global → Built-in.
 - I **type hint non sono controllati a runtime**: servono a editor e type checker (mypy, pyright).
-- **CPython** gestisce la memoria con reference counting più un garbage collector per i cicli. Il **GIL** permette a un solo thread alla volta di eseguire bytecode Python (le build free-threaded da 3.13 lo rimuovono, in via sperimentale).
+- **CPython** libera gli oggetti tramite il conteggio dei riferimenti e un raccoglitore per i cicli. Nella configurazione standard il **GIL** consente a un solo thread per interprete di eseguire bytecode Python alla volta. Esistono anche [build senza GIL](https://docs.python.org/3/howto/free-threading-python.html).
 - Filosofia **EAFP** ("chiedi perdono, non permesso"): prova l'operazione e gestisci l'eccezione, invece di controllare tutto prima.
 
 ## Sintassi al volo
@@ -31,7 +31,7 @@
 
 ### Per gli esercizi di coding
 
-Per scegliere quale elemento estrarre, confronta [pila, coda, deque e heap](#pila-coda-deque-e-heap). Per scegliere come visitare alberi e grafi, confronta [BFS e DFS](../Fundamentals/Big-O%20e%20strutture%20dati.md#bfs-e-dfs-sullo-stesso-grafo).
+Per scegliere quale elemento estrarre, confronta [pila, coda, deque e heap](#pila-coda-deque-e-heap). Per scegliere come visitare alberi e grafi, confronta [BFS e DFS](../Fundamentals/Strutture%20dati%20e%20Big-O.md#bfs-e-dfs-sullo-stesso-grafo).
 
 | Strumento | Uso tipico |
 |---|---|
@@ -71,18 +71,20 @@ assert -heap[0] == 2599
 ```
 
 **Trappole frequenti:**
-- Se i rami possono essere molto profondi, usa una [DFS con pila esplicita](../Fundamentals/Big-O%20e%20strutture%20dati.md#bfs-e-dfs-su-griglia) per evitare `RecursionError`.
+- Se i rami possono essere molto profondi, usa una [DFS con pila esplicita](../Fundamentals/Strutture%20dati%20e%20Big-O.md#bfs-e-dfs-su-griglia) per evitare `RecursionError`.
 - Costruire stringhe con `+=` in un ciclo: usa `"".join(parts)`.
-- `list.pop(0)` e `x in list` costano `O(n)`: usa `deque` e `set`.
+- Se cerchi spesso lo stesso tipo di chiave, `x in set_di_valori` costa `O(1)` in media. `x in lista` può richiedere `O(n)` confronti.
 - Gli interi hanno precisione arbitraria (niente overflow); la divisione intera è `//`, e `-7 // 2 == -4` (arrotonda verso -∞). Per troncare verso zero, come in C o Java (es. *Evaluate Reverse Polish Notation*), usa `int(a / b)`.
 - Su LeetCode le firme usano `Optional[TreeNode]` e classi già definite (`ListNode`, `TreeNode`): non ridefinirle.
 
 
 ## Strutture dati built-in
 
-Il costo delle operazioni è spiegato in [Big-O e strutture dati](../Fundamentals/Big-O%20e%20strutture%20dati.md).
+Il costo delle operazioni è spiegato in [Strutture dati e Big-O](../Fundamentals/Strutture%20dati%20e%20Big-O.md).
 
 ### Lista (`list`): sequenza ordinata e mutabile
+
+La `list` di CPython è un [array dinamico](../Fundamentals/Strutture%20dati%20e%20Big-O.md#array-statici-e-dinamici). Se in un esercizio trovi una *linked list*, segui invece i [collegamenti tra nodi](../Fundamentals/Strutture%20dati%20e%20Big-O.md#linked-list).
 
 | Operazione | Sintassi | Costo |
 |---|---|---|
@@ -93,14 +95,14 @@ Il costo delle operazioni è spiegato in [Big-O e strutture dati](../Fundamental
 | Rimuovere | `skus.pop()` (ultimo, `O(1)`) · `skus.pop(i)` · `skus.remove("PEN")` (prima occorrenza) · `del skus[i]` | `O(1)`* in fondo con `pop()`, `O(n)` nel caso generale |
 | Cercare | `"MUG" in skus` · `skus.index("MUG")` · `skus.count("MUG")` | `O(n)` |
 | Slicing (copia) | `skus[1:3]` · `skus[:2]` · `skus[::-1]` · `skus[:]` | `O(k)` |
-| Ordinare | `skus.sort()` (in place) · `sorted(skus)` (nuova lista) · `key=len, reverse=True` | `O(n log n)` |
+| [Ordinare](../Fundamentals/Algoritmi%20e%20pattern.md#quale-ordinamento-scegliere) | `skus.sort()` (in place) · `sorted(skus)` (nuova lista) · `key=len, reverse=True` | `O(n log n)` |
 | Altro | `len(skus)` · `skus.reverse()` · `skus.clear()` · `min/max/sum(nums)` | |
 
 \* ammortizzato
 
 ### Dizionario (`dict`): hash map chiave → valore
 
-Mantiene l'ordine di inserimento (da Python 3.7). Le chiavi devono essere hashable (`str`, `int`, `tuple`, non `list`).
+La chiave identifica un valore e deve essere **hashable**. Il suo hash deve restare stabile e chiavi uguali devono avere lo stesso hash. `('MUG', 2)` va bene. `('MUG', [2])` contiene una lista e come chiave solleva `TypeError`. L'ordine di inserimento è garantito da Python 3.7.
 
 | Operazione | Sintassi | Costo |
 |---|---|---|
@@ -229,8 +231,8 @@ assert list(pending) == ["B"]
 
 - **Costi.** Su una `deque` le quattro operazioni agli estremi costano `O(1)`. Per una pila basta una `list` con `append()` e `pop()` in `O(1)` ammortizzato. Per una coda evita `list.pop(0)`, che sposta gli elementi rimanenti in `O(n)`.
 - **Contenitore vuoto.** `pop()`, `popleft()` e `heappop()` sollevano `IndexError` se non c'è nulla da estrarre. Per svuotare una coda usa `while queue:`.
-- **Priorità.** Un [heap binario](../Fundamentals/Big-O%20e%20strutture%20dati.md#heap-coda-di-priorità) è una struttura con cui puoi realizzare una coda di priorità. Con `heapq`, `heap[0]` legge il minimo in `O(1)`. Inserirlo o estrarlo costa al più `O(log n)`. Per ottenere il minimo usa `heappop`, perché `heap.pop()` toglie l'ultimo elemento della lista.
-- **Thread.** Per scambiare lavoro tra thread c'è anche [`queue.Queue`](https://docs.python.org/3/library/queue.html#queue.Queue) con `put()` e `get()`. Per gli esercizi di [BFS e DFS](../Fundamentals/Big-O%20e%20strutture%20dati.md#bfs-e-dfs-sullo-stesso-grafo) bastano `deque` e `list`.
+- **Priorità.** Un [heap binario](../Fundamentals/Strutture%20dati%20e%20Big-O.md#heap-coda-di-priorità) è una struttura con cui puoi realizzare una coda di priorità. Con `heapq`, `heap[0]` legge il minimo in `O(1)`. Inserirlo o estrarlo costa al più `O(log n)`. Per ottenere il minimo usa `heappop`, perché `heap.pop()` toglie l'ultimo elemento della lista.
+- **Thread.** Per scambiare lavoro tra thread c'è anche [`queue.Queue`](https://docs.python.org/3/library/queue.html#queue.Queue) con `put()` e `get()`. Per gli esercizi di [BFS e DFS](../Fundamentals/Strutture%20dati%20e%20Big-O.md#bfs-e-dfs-sullo-stesso-grafo) bastano `deque` e `list`.
 
 ### Comprehension e trasformazioni
 
@@ -414,7 +416,7 @@ def reserve(stock: dict[str, int], sku: str, qty: int) -> None:
 | | Quando | Nota |
 |---|---|---|
 | `asyncio` | tanto I/O concorrente (HTTP, DB) | un solo thread; i task cedono il controllo a ogni `await` |
-| `threading` / `ThreadPoolExecutor` | I/O con librerie bloccanti | il GIL blocca il parallelismo CPU, non l'I/O |
+| `threading` / `ThreadPoolExecutor` | I/O con librerie bloccanti | le attese di rete si possono sovrapporre |
 | `multiprocessing` / `ProcessPoolExecutor` | lavoro CPU-bound | processi separati, ognuno con il proprio GIL; dati serializzati |
 
 ```python
@@ -460,7 +462,7 @@ def stock() -> dict[str, int]:  # ogni test riceve un dict nuovo
 ## Domande da colloquio
 
 **Base**
-- **Lista vs tupla?** La lista è mutabile; la tupla è immutabile, quindi hashable se lo sono i suoi elementi (usabile come chiave) e adatta a record a dimensione fissa.
+- **Posso modificare una lista dentro una tupla?** Sì. Se `t = ([1], 2)`, `t[0].append(3)` modifica la lista, mentre `t[0] = [3]` prova a sostituire un elemento della tupla e fallisce.
 - **`==` vs `is`?** `==` confronta i valori tramite `__eq__`, `is` l'identità dell'oggetto. Si usa `is` per `None`.
 - **Perché i default mutabili sono un problema?** Sono valutati una sola volta, alla definizione della funzione, e quindi condivisi tra le chiamate. Si usa `None` come sentinella.
 - **Cosa sono `*args` e `**kwargs`?** Raccolgono gli argomenti posizionali (tupla) e nominati (dict) extra; servono anche a inoltrare argomenti nei decoratori.
@@ -477,7 +479,7 @@ def stock() -> dict[str, int]:  # ogni test riceve un dict nuovo
 - **Come implementi una cache LRU?** Con `functools.lru_cache(maxsize=…)` se basta memoizzare una funzione; a mano con un `OrderedDict`: `move_to_end` a ogni accesso e `popitem(last=False)` quando superi la capacità, tutto in `O(1)`.
 
 **Avanzato**
-- **Cos'è il GIL e che impatto ha?** Un lock che permette a un solo thread di eseguire bytecode Python. Il lavoro CPU-bound non scala con i thread (si usano processi o librerie native); l'I/O sì, perché il GIL viene rilasciato durante l'attesa.
+- **Perché dieci download possono beneficiare dei thread e dieci cicli Python molto meno?** Durante l'attesa della rete CPython può rilasciare il GIL. In una build standard i cicli di solo bytecode si alternano. Per parallelizzare calcoli indipendenti valuta processi separati.
 - **asyncio vs thread?** asyncio usa un solo thread con multitasking cooperativo: è leggero e scala a migliaia di connessioni, ma richiede librerie async e non tollera chiamate bloccanti. I thread funzionano con codice bloccante ma costano di più.
 - **Come gestisce la memoria CPython?** Con il reference counting (un oggetto viene liberato quando i riferimenti arrivano a zero) più un GC generazionale che raccoglie i cicli di riferimenti.
 - **Perché i type hint non bastano per validare input esterni?** Non vengono controllati a runtime: per i dati in ingresso serve una validazione esplicita (es. Pydantic in [FastAPI](../Web/FastAPI.md)).

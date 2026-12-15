@@ -1,7 +1,7 @@
 # JavaScript
 
-> Il linguaggio del browser e di Node.js: dinamico, single-thread con event loop, funzioni come valori. Base di [TypeScript](TypeScript.md), [React](../Web/React.md) e [Vue](../Web/Vue.md).
-> Collegate: [Pattern algoritmici](../Fundamentals/Pattern%20algoritmici.md) · [Web e HTTP](../Web/Web%20e%20HTTP.md)
+> Il linguaggio del browser e di Node.js: dinamico, single-thread con event loop, funzioni come valori. Base di [TypeScript](TypeScript.md), [React](React.md) e [Vue](Vue.md).
+> Collegate: [Algoritmi e pattern](../Fundamentals/Algoritmi%20e%20pattern.md) · [Web e HTTP](../Fundamentals/Web%20e%20HTTP.md)
 
 ## Modello mentale
 
@@ -56,10 +56,20 @@ class MinHeap {
   push(x) {
     const a = this.#a;
     a.push(x);
-    for (let i = a.length - 1, p; i > 0 && a[(p = (i - 1) >> 1)] > a[i]; i = p) {
-      [a[i], a[p]] = [a[p], a[i]]; // risale finché il padre è più grande
+    let i = a.length - 1;
+    while (i > 0) {
+      const parent = Math.floor((i - 1) / 2);
+      if (a[parent] <= a[i]) break;
+      [a[i], a[parent]] = [a[parent], a[i]];
+      i = parent;
     }
   }
+```
+
+Completa la classe nello stesso file. Dopo l'estrazione del minimo il figlio più piccolo prende il posto del padre finché l'ordine è ripristinato.
+
+```js
+  // continua la classe MinHeap
   pop() {
     const a = this.#a, top = a[0], last = a.pop();
     if (a.length) {
@@ -77,6 +87,10 @@ class MinHeap {
     return top;
   }
 }
+
+const prices = new MinHeap();
+for (const price of [500, 300, 450]) prices.push(price);
+console.assert(prices.pop() === 300 && prices.peek() === 450);
 ```
 
 ## Tipi, uguaglianza e coercizione
@@ -173,7 +187,7 @@ Object.getPrototypeOf(new DigitalProduct("EB-1", 999, "/dl")) === DigitalProduct
 
 ## Event loop, Promise e async/await
 
-L'ordine di esecuzione: tutto il codice sincrono → **tutte le microtask** (callback di Promise, `queueMicrotask`) → **una macrotask** (timer, I/O, eventi) → di nuovo le microtask…
+**Prova a prevedere l'output.** Il timer è registrato prima della Promise. Perché stampa per ultimo? Nel browser, quando termina il codice sincrono, vengono eseguite le *microtask* in attesa, tra cui le callback di `then`. Il timer può partire solo in un turno successivo.
 
 ```js
 console.log("1 sync");
@@ -187,21 +201,25 @@ Una **Promise** rappresenta un valore futuro: *pending* → *fulfilled* o *rejec
 
 ```js
 // illustrativo: richiede un'API /api/*; l'`await` top-level funziona solo nei moduli ESM
-async function loadOrder(id, { signal } = {}) {
-  const res = await fetch(`/api/orders/${id}`, { signal });
-  // fetch rifiuta solo per errori di rete: i 4xx/5xx vanno controllati a mano
+async function getJSON(path, signal) {
+  const res = await fetch(path, { signal });
+  // Un 404 produce una risposta HTTP valida per fetch. Controlla lo stato prima del JSON.
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
 
 const controller = new AbortController();
-setTimeout(() => controller.abort(), 5000); // timeout: annulla la richiesta dopo 5s
-
-// In parallelo, non in sequenza: il tempo totale è quello della richiesta più lenta.
-const [order, customer] = await Promise.all([
-  loadOrder(101, { signal: controller.signal }),
-  fetch("/api/customers/7").then((r) => r.json()),
-]);
+const timer = setTimeout(() => controller.abort(), 5000);
+try {
+  const [order, customer] = await Promise.all([
+    getJSON("/api/orders/101", controller.signal),
+    getJSON("/api/customers/7", controller.signal),
+  ]);
+  console.log(order, customer);
+} finally {
+  clearTimeout(timer);
+  controller.abort(); // se una chiamata fallisce, interrompe quella ancora in corso
+}
 ```
 
 | Combinatore | Si risolve quando | Rifiuta quando |
@@ -234,6 +252,8 @@ document.querySelector("#cart").addEventListener("click", (event) => {
 ```
 
 ## Implementa da zero
+
+Prima di leggere ciascuna soluzione, scrivi un caso normale e uno limite. Per un timer, chiediti cosa accade se la funzione viene chiamata due volte prima della scadenza.
 
 Nei colloqui frontend si chiede spesso di riscrivere utility note: servono a mostrare closure, `this`, timer e Promise. Queste sono le versioni minime da saper scrivere alla lavagna.
 
@@ -354,18 +374,18 @@ flatten([1, [2, [3, [4]]]], 1); // -> [1, 2, [3, [4]]]
 
 **Base**
 - **`==` vs `===`?** `==` converte i tipi prima di confrontare (`0 == ""` è true); `===` no. Si usa sempre `===`, salvo `x == null` per controllare insieme `null` e `undefined`.
-- **`let`, `const`, `var`?** `var` ha scope di funzione ed è hoisted come `undefined`; `let`/`const` hanno scope di blocco e la TDZ. `const` impedisce la riassegnazione, non la mutazione.
+- **Perché `const cart = []` permette `cart.push(1)`?** `const` protegge il legame fra nome e oggetto. Aggiungere un elemento modifica l'array esistente. Scrivere `cart = []` tenterebbe di sostituirlo.
 - **`null` vs `undefined`?** `undefined` = valore mai assegnato; `null` = assenza esplicita, decisa dal programmatore.
 - **Cos'è una closure?** Una funzione che mantiene il riferimento alle variabili del suo scope di definizione. Serve per dati privati, factory e callback.
 
 **Intermedio**
-- **Come funziona l'event loop?** Esegue il codice sincrono, poi svuota tutte le microtask (Promise), poi esegue una macrotask (timer, I/O) e ricomincia. Per questo una `then` viene eseguita prima di un `setTimeout(…, 0)`.
+- **`await` ferma anche i click?** Sospende la funzione che attende la Promise. Il browser può elaborare altri eventi. Un lungo ciclo sincrono sul thread principale, invece, ritarda anche i click.
 - **Come si determina `this`?** Dal modo in cui la funzione è chiamata: metodo, chiamata semplice, `new`, `call`/`bind`. Le arrow function non hanno un `this` proprio.
 - **`Promise.all` vs `allSettled`?** `all` fallisce alla prima rejection (utile se servono tutti i risultati); `allSettled` aspetta tutti e riporta l'esito di ciascuno.
 - **Event delegation?** Un listener su un antenato comune che, grazie al bubbling, gestisce gli eventi dei figli, anche quelli aggiunti dinamicamente.
 - **Shallow vs deep copy?** Lo spread copia solo il primo livello; `structuredClone` copia ricorsivamente (ma non funzioni né prototipi custom).
 - **`call`, `apply` e `bind`?** Tutti fissano `this`: `call(thisArg, a, b)` e `apply(thisArg, [a, b])` invocano subito la funzione, `bind` restituisce una nuova funzione con `this` (ed eventuali argomenti) fissati.
-- **Debounce vs throttle?** Il debounce esegue la funzione solo dopo una pausa di N ms dall'ultimo evento (ricerca mentre digiti); il throttle la esegue al massimo una volta ogni N ms (scroll, resize). Entrambi tengono lo stato (timer o ultimo istante) in una closure ([implementazione](#implementa-da-zero)).
+- **Invii una ricerca per ogni tasto premuto?** Con *debounce* attendi una pausa e invii l'ultimo testo. Con *throttle* limiti la frequenza anche durante un flusso continuo di eventi, per esempio lo scorrimento. Vedi le [implementazioni](#implementa-da-zero).
 
 **Avanzato**
 - **Ereditarietà prototipale vs classi?** Gli oggetti delegano le proprietà mancanti al loro prototipo lungo una catena; `class` è zucchero sintattico che imposta `prototype` e `super`.

@@ -1,75 +1,57 @@
 # Handbook
 
-Un manuale personale da tenere aperto **mentre programmi** (esercizi di coding, progetti) e da **ripassare prima di un colloquio**. Ogni scheda deve permetterti di:
+Manuale personale per programmare, risolvere esercizi e preparare un colloquio. Per cercare una funzione o una parola in tutto il progetto, in VS Code usa `Ctrl+Shift+F` su Windows e Linux o `Cmd+Shift+F` su macOS.
 
-1. **trovare in pochi secondi** la sintassi o il pattern che ti serve mentre scrivi codice;
-2. **capire come funziona davvero** la tecnologia, abbastanza da spiegarla a voce a un intervistatore;
-3. **vedere codice realistico**, commentato e introdotto, che puoi adattare al tuo problema.
+## Da dove partire
+
+| Obiettivo | Percorso | Prova a rispondere prima di leggere la soluzione |
+|---|---|---|
+| Capire una struttura dati | [Pila, coda e heap in Python](Languages/Python.md#pila-coda-deque-e-heap) → [BFS e DFS](Fundamentals/Strutture%20dati%20e%20Big-O.md#bfs-e-dfs-sullo-stesso-grafo) → [NeetCode](NeetCode.ipynb) | In *Same Tree* e *Maximum Depth* compare `deque`. Quale operazione cambia l'ordine di visita? |
+| Scegliere un algoritmo | [Segnale e pattern](Fundamentals/Algoritmi%20e%20pattern.md#sintassi-al-volo-segnale--pattern) → [Big-O](Fundamentals/Strutture%20dati%20e%20Big-O.md#dai-vincoli-alla-complessità-attesa) | Quando due cicli annidati possono costare in tutto `O(n)`? |
+| Costruire un'app web | [HTTP](Fundamentals/Web%20e%20HTTP.md#anatomia-di-uno-scambio) → [FastAPI](Web/FastAPI.md#endpoint-e-dipendenze) → [Dashboard React](Recipes/React%20%2B%20FastAPI.md) | Chi calcola il totale di due tazze e dove lo verifichi? |
+| Analizzare vendite | [SQL](Fundamentals/SQL.md#schema-di-riferimento) → [pandas](Data%20%26%20AI/Data%20Science.md#pulizia-e-aggregazione-con-pandas) → [Report vendite](Recipes/pandas%20%2B%20SQL.md) | Quali righe vanno escluse prima di sommare gli ordini pagati? |
+| Capire un agente | [Ciclo dell'agente](Data%20%26%20AI/AI%20Agents.md#il-ciclo-dellagente) → [Valutazione](Data%20%26%20AI/AI%20Agents.md#valutazione) | Se una risposta è sbagliata, come distingui un dato mancante da un errore del modello? |
 
 ## Indice
 
 | Fundamentals | Languages | Web | Data & AI |
 |---|---|---|---|
-| [Big-O e strutture dati](Fundamentals/Big-O%20e%20strutture%20dati.md) | [Python](Languages/Python.md) | [Web e HTTP](Web/Web%20e%20HTTP.md) | [Data Science](Data%20%26%20AI/Data%20Science.md) |
-| [Pattern algoritmici](Fundamentals/Pattern%20algoritmici.md) | [JavaScript](Languages/JavaScript.md) | [React + TypeScript](Web/React.md) | [AI Agents](Data%20%26%20AI/AI%20Agents.md) |
-| | [TypeScript](Languages/TypeScript.md) | [Vue 3 + TypeScript](Web/Vue.md) | [Bioinformatica](Data%20%26%20AI/Bioinformatics.md) |
-| | [SQL](Languages/SQL.md) | [FastAPI](Web/FastAPI.md) | |
-| | [Elixir](Languages/Elixir.md) | | |
+| [Strutture dati e Big-O](Fundamentals/Strutture%20dati%20e%20Big-O.md) | [Python](Languages/Python.md) | [JavaScript](Web/JavaScript.md) | [Data Science](Data%20%26%20AI/Data%20Science.md) |
+| [Algoritmi e pattern](Fundamentals/Algoritmi%20e%20pattern.md) | [Elixir](Languages/Elixir.md) | [TypeScript](Web/TypeScript.md) | [AI Agents](Data%20%26%20AI/AI%20Agents.md) |
+| [SQL](Fundamentals/SQL.md) |  | [React + TypeScript](Web/React.md) | [Bioinformatica](Data%20%26%20AI/Bioinformatics.md) |
+| [Web e HTTP](Fundamentals/Web%20e%20HTTP.md) |  | [Vue 3 + TypeScript](Web/Vue.md) |  |
+|  |  | [FastAPI](Web/FastAPI.md) |  |
 
 [**NeetCode · Le mie soluzioni**](NeetCode.ipynb) raccoglie gli esercizi svolti per categoria, con codice Python, esempi e analisi della complessità.
 
 **Recipes** (progetti completi): [Dashboard ordini — React + FastAPI](Recipes/React%20%2B%20FastAPI.md) · [Report vendite — pandas + SQL](Recipes/pandas%20%2B%20SQL.md)
 
-## Regole editoriali
+## Come usare le schede
 
-### Sintesi prima di tutto
+- **Durante un esercizio**, identifica input, risultato atteso e vincoli. Consulta *Sintassi al volo* e prova il caso più piccolo che può smentire la tua idea.
+- **Per un colloquio**, copri la risposta a una domanda, spiega il meccanismo e fai un esempio. Cambia un vincolo e valuta se sceglieresti ancora la stessa soluzione.
+- **Per un progetto**, segui i file delle *Recipes* nell'ordine indicato. Prova a ricavare il risultato atteso dai dati di esempio prima di lanciare i test.
 
-- **Una scheda si scorre in pochi minuti.** Obiettivo 250–500 righe per scheda: è una reference, non un libro. Se un argomento richiede di più, tieni l'essenziale e metti un link in *Approfondisci*.
-- **Codice corto.** Un blocco mostra *una* idea: idealmente ≤ 15 righe, mai oltre 25. Niente boilerplate (setup ripetuti, import ovvi, gestione errori non pertinente al punto).
-- **Prosa asciutta.** Introduzioni di 1–2 frasi, spiegazioni in elenchi brevi o tabelle. Se una frase non aggiunge informazione, va tolta.
+## Criteri per aggiungere contenuti
 
-### Contenuto
+1. Apri con il problema e definisci i termini nuovi quando compaiono. Usa una tabella per confrontare opzioni e un esempio commentato per mostrare cosa succede.
+2. Mantieni la spiegazione principale in una sola scheda. Altrove collega la sezione o mostra un caso diverso. Preferisci frammenti brevi, con dati, import e una verifica del risultato.
+3. Scrivi in italiano, con identificatori inglesi. Distingui sempre una correzione necessaria da una variante facoltativa. Segnala i casi limite accanto al codice.
+4. Usa la libreria standard quando basta. Indica versioni, dipendenze e limiti degli esempi quando cambiano il risultato. Per estendere la scheda, preferisci riferimenti alla documentazione ufficiale.
 
-- **Prima il perché, poi il codice.** Ogni sezione si apre con 1–3 frasi che spiegano il problema che risolve e quando ti serve. Un termine nuovo viene definito la prima volta che compare.
-- **Modello mentale esplicito.** Ogni scheda spiega i meccanismi interni che un colloquio dà per scontati (event loop, GIL, reconciliation, BEAM, query planner…), in prosa, con le parole che useresti a voce.
-- **Copertura da colloquio.** Se un argomento compare spesso nei colloqui su quella tecnologia, deve esserci. Se serve solo in casi di nicchia, basta un link in *Approfondisci*.
-- **Errori comuni accanto al concetto.** Le trappole (mutabilità, `this`, closure nei loop, `LEFT JOIN` filtrato nel `WHERE`, leakage…) stanno nella sezione in cui nascono, non in un elenco separato.
-- **Trade-off, non dogmi.** Quando esistono più soluzioni (thread vs async, `useEffect` vs data library, indice vs no), indica quando sceglieresti l'una o l'altra.
+### Struttura di una scheda
 
-### Codice
+Apri con scopo e prerequisiti. In *Modello mentale* spiega come funziona il meccanismo e in *Sintassi al volo* raccogli le operazioni frequenti. Ordina gli esempi per difficoltà e chiudi con le *Domande da colloquio* e i riferimenti in *Approfondisci*.
 
-- **Realistico.** Gli esempi risolvono problemi plausibili, preferibilmente nel *dominio comune* (sotto). Niente `foo`/`bar`, niente esempi da manuale scollegati da un uso reale.
-- **Autonomo.** Ogni blocco contiene i propri import e dati, e si può copiare ed eseguire da solo. Se dipende dal blocco precedente lo dice nella prima riga (`# continua dall'esempio precedente`). Se richiede risorse esterne (API key, browser, servizio) lo dichiara: `// illustrativo: richiede …`.
-- **Commentato con criterio.** I commenti spiegano il *perché* e le righe non ovvie, non parafrasano il codice. Dove aiuta, mostra l'output atteso con `# -> valore`.
-- **Leggibile prima che breve.** Nomi espliciti, codice complesso su più righe, nessun one-liner "furbo" se esiste una forma più chiara.
-- **Versioni moderne.** Python ≥ 3.10, JavaScript ES2022, TypeScript `strict`, React 18+ con function component, Vue 3 con `<script setup>`, FastAPI con Pydantic v2, Elixir ≥ 1.15, SQL standard verificato su SQLite con note PostgreSQL.
+- Punta a 250–500 righe per scheda. Dedica ogni blocco a un solo concetto, idealmente in 15 righe e al massimo in 25.
+- Se serve il blocco precedente, indica *continua* nella prima riga. Per un esempio che richiede servizi o file aggiuntivi, scrivi *illustrativo* e specifica quali.
+- Nelle *Recipes* includi la struttura dei file, i passaggi per l'esecuzione e un modo per controllare il risultato.
 
-### Forma
-
-- Prosa in italiano; identificatori del codice in inglese, commenti in italiano.
-- Tabelle per il lookup rapido, prosa per i concetti, elenchi solo per sequenze o confronti brevi.
-- Nessuna ripetizione tra schede: rimanda all'altra scheda con un link relativo.
-- Link a documentazione autorevole (ufficiale quando possibile) per ciò che va oltre la scheda.
-
-## Struttura di una scheda
-
-Tutte le schede seguono lo stesso scheletro, così sai sempre dove cercare:
-
-| Sezione | Contenuto |
-|---|---|
-| **Intestazione** | Una riga: cos'è e quando la usi. Prerequisiti e schede collegate. |
-| **Modello mentale** | Come funziona dentro, in 5–10 punti. È la base delle risposte da colloquio. |
-| **Sintassi al volo** | Tabelle di lookup per quando stai scrivendo codice. |
-| ↳ **Per gli esercizi di coding** (H3) | idiomi e strutture della libreria standard che servono negli esercizi algoritmici. |
-| **Argomenti** (H2 / H3) | Per ogni argomento: introduzione → codice commentato → errori comuni. Dal più usato al più avanzato. |
-| **Domande da colloquio** | 8–15 domande raggruppate per livello. Risposte di 1–3 frasi, con il trade-off chiave. |
-| **Approfondisci** | Link a documentazione ufficiale e risorse autorevoli. |
-
-Le **Recipes** sono progetti piccoli ma completi che combinano più schede: obiettivo, struttura dei file, codice integrale, come eseguirlo, come estenderlo e cosa raccontarne a un colloquio.
+Gli esempi fanno riferimento a Python 3.10+, JavaScript ES2022, TypeScript con `strict`, React 18+, Vue 3 con `<script setup>`, FastAPI con Pydantic v2, Elixir 1.15+ e SQLite con note su PostgreSQL. Per gli ambienti effettivamente provati, consulta le [verifiche](#verifiche).
 
 ## Dominio comune
 
-Per rendere gli esempi coesi, quando possibile usano lo stesso dominio: un **negozio online**.
+Gli esempi riprendono gli stessi dati di un **negozio online** per facilitare il confronto tra linguaggi.
 
 | Entità | Campi tipici |
 |---|---|
@@ -78,30 +60,32 @@ Per rendere gli esempi coesi, quando possibile usano lo stesso dominio: un **neg
 | `orders` | `id`, `customer_id`, `status` (`pending` / `paid` / `shipped` / `cancelled`), `total_cents`, `created_at` |
 | `order_items` | `order_id`, `product_id`, `quantity`, `unit_price_cents` |
 
-Gli importi sono **interi in centesimi** (mai float per il denaro). Email `@example.test`, date ISO 8601 in UTC. Le schede su temi diversi (algoritmi, bioinformatica) usano il dominio comune quando ha senso e dati sintetici altrimenti.
+Per ordini e pagamenti usa **interi in centesimi**. Gli esempi usano indirizzi `@example.test` e date ISO 8601. In statistica alcuni importi sono espressi in euro per facilitare il confronto.
 
-Un esempio realistico **non** è un servizio pronto per la produzione: in un ambiente reale servono anche autenticazione, logging, test, gestione dei segreti, migrazioni e monitoraggio. Le schede lo segnalano dove la differenza conta.
+Prima di pubblicare un servizio valuta autenticazione, gestione dei segreti, migrazioni, test e monitoraggio.
 
-## Come usarlo
+## Materiali per esercitarsi
 
-- **Mentre programmi:** apri la cartella in VS Code e cerca con `Cmd+Shift+F` (sintassi, nome di una funzione, nome di un pattern). La sezione *Sintassi al volo* è pensata per questo.
-- **Esercizi di coding:** riconosci il problema con la tabella *segnale → pattern* di [Pattern algoritmici](Fundamentals/Pattern%20algoritmici.md), che copre tutta la roadmap NeetCode e rimanda alle altre schede di Fundamentals; poi usa la sezione *Per gli esercizi di coding* del tuo linguaggio.
-- **Prima di un colloquio:** leggi *Modello mentale*, poi prova a rispondere alle *Domande da colloquio* a voce prima di leggere la risposta. Per ogni risposta prova a citare un'alternativa, un errore frequente e un trade-off.
+| Risorsa | Come usarla insieme a queste schede |
+|---|---|
+| [MIT 6.006](https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/pages/lecture-notes/) | Dopo il grafo dei magazzini, confronta le lezioni 9 e 10 su BFS e DFS e prova i relativi esercizi. |
+| [Harvard CS50P](https://cs50.harvard.edu/python/2022/) e [CS50 SQL](https://cs50.harvard.edu/sql/2024/) | Scegli un problema, formula l'output atteso e controlla la soluzione con un test o una query. |
+| [Full Stack Open, parte 2](https://fullstackopen.com/en/part2/getting_data_from_server/) | Segui una richiesta dal componente al server, poi prova il filtro della dashboard con una rete lenta. |
+| [Berkeley Data 8](https://data8.org/materials-sp26/lec18/) | Confronta due gruppi e spiega quale effetto stai misurando prima di interpretare il test. |
+| [Hugging Face Agents Course](https://huggingface.co/learn/agents-course/en/unit1/agent-steps-and-structure) | Ricostruisci la chiamata allo strumento e il risultato restituito al modello nell'esempio dell'ordine 101. |
+| [EMBL-EBI Training](https://www.ebi.ac.uk/training/online/courses/bioinformatics-terrified/) | Parti dal glossario di biologia e individua quale domanda può risolvere ciascun tipo di dato. |
 
 ## Verifiche
 
-Ambiente di verifica: Python 3.9 e 3.15 (sola libreria standard) e SQLite 3.51. I blocchi marcati `illustrativo` richiedono dipendenze o servizi esterni e non sono stati eseguiti.
+Le verifiche seguenti riguardano gli esempi locali. I servizi esterni e i frammenti di configurazione richiedono l'ambiente indicato nella rispettiva scheda.
 
-| Parte | Verifica |
+| Parte | Verifica eseguita |
 |---|---|
-| Big-O, Pattern algoritmici, Web e HTTP | Tutti i blocchi Python eseguiti, con `assert` |
-| Python, AI Agents (agente locale e retrieval), Bioinformatica | Tutti i blocchi non illustrativi eseguiti |
-| SQL, Recipe pandas + SQL | Tutte le query eseguite in sequenza su SQLite; risultati nei commenti confrontati con l'output reale |
-| Data Science | Statistica (stdlib) eseguita; codice pandas, NumPy e scikit-learn **solo riletto** |
-| FastAPI, Recipe React + FastAPI | Logica SQLite del backend eseguita; codice FastAPI, Pydantic e test **solo riletto** |
-| JavaScript: sezione *Implementa da zero* | Eseguita con JavaScriptCore (`jsc`), con timer simulati e `assert` |
-| JavaScript (resto), TypeScript, React, Vue | **Solo riletto**: Node e `tsc` non disponibili |
-| Elixir | **Solo riletto**: Elixir/BEAM non disponibile |
-| Link | Tutti i link relativi e le ancore controllati automaticamente |
-
-Prima di usare un blocco solo riletto in un progetto, eseguilo nel suo ambiente: la rilettura riduce gli errori ma non li esclude.
+| Python, algoritmi, Web e HTTP, SQL e AI Agents | Esempi locali con Python 3.15.2, inclusi agente simulato e ricerca nei documenti. Le chiamate a modelli esterni sono illustrative. |
+| NeetCode | 32 celle di codice eseguite singolarmente e in sequenza. Le note sulla correzione e sulle ottimizzazioni restano separate dagli invii originali. |
+| SQL | Query in sequenza con SQLite 3.53.4, compresa la transazione con e senza scorte. |
+| Data Science e report vendite | Esempi con NumPy, pandas e scikit-learn su dati sintetici. Test di pulizia e due esecuzioni del report con confronto dei totali. |
+| FastAPI e dashboard | Test delle rotte con database isolato. Con Starlette 1.10.0, `TestClient` segnala una deprecazione per `httpx`. |
+| JavaScript | Esempi locali eseguiti su V8 con timer simulati. Esclusi DOM, richieste di rete e `structuredClone`. |
+| TypeScript, React, Vue ed Elixir | Revisione del testo e degli esempi. Compilazione e verifiche nel browser restano da eseguire nei relativi ambienti. |
+| Collegamenti | Verifica dei percorsi relativi e delle sezioni Markdown di destinazione. |

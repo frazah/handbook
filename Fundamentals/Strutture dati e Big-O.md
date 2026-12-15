@@ -1,8 +1,8 @@
-# Big-O e strutture dati
+# Strutture dati e Big-O
 
 > Come stimare il costo di una soluzione, quale struttura dati scegliere e le tecniche essenziali per usarla negli esercizi (liste, heap, alberi, trie, grafi).  
 > Serve in ogni esercizio di coding e in ogni colloquio tecnico.  
-> Collegate: [Pattern algoritmici](Pattern%20algoritmici.md) (backtracking e DP compresi) · [Python](../Languages/Python.md#per-gli-esercizi-di-coding) · [JavaScript](../Languages/JavaScript.md#per-gli-esercizi-di-coding)
+> Collegate: [Algoritmi e pattern](Algoritmi%20e%20pattern.md) (backtracking e DP compresi) · [Python](../Languages/Python.md#per-gli-esercizi-di-coding) · [JavaScript](../Web/JavaScript.md#per-gli-esercizi-di-coding)
 
 ## Modello mentale
 
@@ -11,8 +11,8 @@
 - **Ammortizzato:** un'operazione a volte costosa ma rara, spalmata su molte economiche. `append` su array dinamico è `O(1)` ammortizzato anche se ogni tanto rialloca e copia tutto.
 - Si ragiona di solito sul **caso peggiore**; per le hash map si cita il caso medio (`O(1)`), sapendo che il peggiore è `O(n)`.
 - Dimezzare il problema a ogni passo → `O(log n)`. 
-- Ordinare → `O(n log n)`.
-- Cicli annidati sullo stesso input → si moltiplicano (`O(n²)`); passi in sequenza → si sommano e domina il maggiore.
+- [Merge Sort](Algoritmi%20e%20pattern.md#merge-sort) divide i dati a metà e li riunisce in `O(n log n)`. Altri ordinamenti possono richiedere `O(n²)`.
+- **Conta il lavoro totale.** Se per ogni elemento ne controlli altri `n`, il costo è `O(n²)`. Se due puntatori avanzano al massimo `n` volte ciascuno, anche due cicli annidati possono costare `O(n)`. Vedi la [finestra scorrevole](Algoritmi%20e%20pattern.md#sliding-window).
 - Per cercare un valore, un set o un dict impiega `O(1)` in media e la ricerca binaria su un array ordinato `O(log n)`. Un min-heap dà accesso in `O(1)` al minimo, mentre cercare un altro valore può costare `O(n)`.
 
 ## Sintassi al volo
@@ -52,7 +52,7 @@ Accesso 1, Ricerca n, inserimento n, rimozione n
 
 | Struttura | Accesso | Ricerca | Inserimento | Rimozione | Note |
 |---|---|---|---|---|---|
-| Array dinamico | `O(1)` | `O(n)` | `O(1)`* in coda, `O(n)` in testa | `O(1)` in coda, `O(n)` altrove | *ammortizzato |
+| [Array dinamico](#array-statici-e-dinamici) | `O(1)` | `O(n)` | `O(1)` in coda, `O(n)` in testa | `O(1)` in coda, `O(n)` altrove | costi in coda ammortizzati |
 | Hash map / set | — | `O(1)` medio | `O(1)` medio | `O(1)` medio | chiavi hashable |
 | Linked list | `O(n)` | `O(n)` | `O(1)` dato il nodo | `O(1)` dato il nodo | |
 | Stack / Deque | `O(1)` estremi | `O(n)` | `O(1)` | `O(1)` | |
@@ -69,12 +69,41 @@ Accesso 1, Ricerca n, inserimento n, rimozione n
 | Hash map / set | `dict`, `set`, `Counter` | `Map`, `Set` (meglio di `{}` per chiavi dinamiche) |
 | Pila (stack) | `list` | `Array` con `push` e `pop` |
 | Coda (queue) | `collections.deque` | array con indice di testa |
-| Heap | `heapq` | nessuno: va scritto ([esempio](../Languages/JavaScript.md#per-gli-esercizi-di-coding)) |
+| Heap | `heapq` | nessuno: va scritto ([esempio](../Web/JavaScript.md#per-gli-esercizi-di-coding)) |
 | Ordinato | `bisect` su lista ordinata | nessuno nativo |
 
 ## Array
 
-Memoria contigua: accesso per indice `O(1)`, ma inserire o rimuovere in mezzo sposta tutti gli elementi successivi.
+Un array tiene le celle una accanto all'altra. Dato l'indice, puoi calcolare subito dove leggere (`O(1)`). Per inserire un elemento in testa, invece, devi spostare gli altri di un posto (`O(n)`).
+
+### Array statici e dinamici
+
+Un **array statico** ha un numero fisso di celle. Un **array dinamico** può crescere quando aggiungi elementi. Distingui la **dimensione** (quanti elementi contiene, `len(xs)`) dalla **capacità** (quante celle ha già riservato).
+
+In [CPython](https://docs.python.org/3/faq/design.html#how-are-lists-implemented-in-cpython) una `list` è un array dinamico di riferimenti agli oggetti. Quando lo spazio finisce, la lista riserva qualche cella in più. Se deve cambiare zona di memoria, sposta i riferimenti e gli oggetti restano dove sono.
+
+Simuliamo un array che **raddoppia** la capacità ogni volta che provi ad aggiungere un elemento a un blocco pieno. CPython usa una [strategia di crescita diversa](https://github.com/python/cpython/blob/3.14/Objects/listobject.c#L87-L138).
+
+```python
+slots = [None] * 2  # Usiamo la lista come blocco di celle a capacità fissa.
+size = 0            # Le celle libere non contano come elementi.
+copies = 0
+
+for value in [10, 20, 30, 40, 50]:
+    if size == len(slots):  # Il 30 e il 50 richiedono un blocco più grande.
+        larger = [None] * (2 * size)
+        for i in range(size):
+            larger[i] = slots[i]  # Copiamo i riferimenti già presenti.
+            copies += 1
+        slots = larger
+    slots[size] = value  # Prima cella libera.
+    size += 1
+
+assert slots == [10, 20, 30, 40, 50, None, None, None]
+assert (size, len(slots), copies) == (5, 8, 6)  # 2 + 4 copie
+```
+
+**Perché `append` costa `O(1)` ammortizzato?** Il quinto inserimento richiede quattro copie, il sesto nessuna. Con il raddoppio, in `n` inserimenti le copie sono `2 + 4 + 8 + … < 2n`. Sommando le `n` scritture il lavoro totale è `O(n)`, anche se una singola riallocazione può costare `O(n)`.
 
 ## Stringhe
 
@@ -149,7 +178,7 @@ assert (merged.val, merged.next.val, merged.next.next.val) == (9, 10, 12)
 
 Calcolano un hash della chiave per trovare il "bucket" in `O(1)` medio.  
 Le collisioni degradano il caso peggiore a `O(n)`.  
-Le chiavi devono essere **immutabili/hashable** (in Python: `tuple` sì, `list` no).
+Una chiave deve avere un hash stabile. Vedi [quali valori accetta un dizionario Python](../Languages/Python.md#dizionario-dict-hash-map-chiave--valore).
 
 ```python
 # Prodotti ordinati insieme: per ogni ordine, trova la prima coppia che somma al budget.
@@ -166,15 +195,9 @@ assert pair_within_budget([1299, 500, 2500, 700], 1999) == (0, 3)  # O(n) invece
 
 ## Stack, code e deque
 
-Per capire se stai usando una **pila** (*stack*) o una **coda** (*queue*), osserva quale elemento viene estratto. Immagina di aver inserito, nell'ordine, `A`, `B` e `C`.
+Dopo aver inserito `A`, `B` e `C` in quest'ordine, una **pila** (*stack*, LIFO) estrae `C`, una **coda** (*queue*, FIFO) estrae `A`. Una **deque** permette entrambe le scelte perché puoi estrarre da tutti e due i lati.
 
-| Struttura | Come si usa | Prima estrazione | Esempio |
-|---|---|---|---|
-| Pila, LIFO | Inserisci e togli dallo stesso lato | `C`, l'ultimo entrato | In `([])` devi chiudere prima la parentesi quadra |
-| Coda, FIFO | Inserisci in fondo e togli dalla testa | `A`, il primo entrato | La prima richiesta in attesa viene servita per prima |
-| Deque, coda a due estremità | Puoi inserire e togliere da entrambi i lati | `A` da sinistra o `C` da destra | Per il massimo in una finestra scorrevole elimini gli indici scaduti da un lato e quelli inutili dall'altro |
-
-Una `deque` può funzionare sia da pila sia da coda. Se inserisci a destra, con `pop()` estrai l'ultimo arrivato e con `popleft()` estrai il primo. Vedi le [operazioni in Python](../Languages/Python.md#pila-coda-deque-e-heap) e il loro effetto su [DFS e BFS](#bfs-e-dfs-sullo-stesso-grafo).
+Per vedere le operazioni e il confronto con un heap, prova [gli stessi tre valori in Python](../Languages/Python.md#pila-coda-deque-e-heap). Per capire come cambia una visita, confronta [BFS e DFS sullo stesso grafo](#bfs-e-dfs-sullo-stesso-grafo).
 
 ## Heap (coda di priorità)
 
@@ -235,11 +258,28 @@ assert stream.median() == 1000  # (800 + 1200) / 2
 
 ## Alberi e BST
 
-**Albero binario:** ogni nodo ha al più due figli. Visite: *preorder* (nodo, sx, dx), *inorder* (sx, nodo, dx), *postorder* (sx, dx, nodo), *level order* (BFS).  
-**BST:** sx < nodo < dx, quindi la visita inorder restituisce i valori ordinati.  
-Le operazioni costano `O(h)`: `O(log n)` se bilanciato (AVL, red-black), `O(n)` se degenera in una lista. La ricorsione usa `O(h)` di stack.
+In un **albero binario** ogni nodo ha al massimo due figli, sinistro e destro. Un **albero binario di ricerca** (*BST*) aggiunge un vincolo. Con chiavi distinte, per ogni nodo tutti i valori a sinistra sono minori e tutti quelli a destra sono maggiori. Cercare, inserire o eliminare una chiave costa `O(h)`, dove `h` è l'altezza. Se l'albero è bilanciato `h` è `O(log n)`, se è una catena arriva a `n`.
 
-Negli esercizi l'albero è ricorsivo: scrivi la funzione **fidandoti che funzioni sui figli** e pensa solo al caso base (`None`) e a come combinare i risultati. L'informazione sale con il valore restituito (altezza, somma) o scende con un parametro (profondità, limiti del BST). Se la risposta può non passare per la radice (diametro, cammino massimo), la funzione **restituisce** il ramo migliore e **aggiorna una variabile esterna** con il cammino che "gira" nel nodo.
+### Visite di un albero binario
+
+Una **visita** stabilisce in che ordine elaborare i nodi. Su questo albero, prova a prevedere quando scriverai il valore `2` rispetto ai figli `4` e `5`.
+
+```text
+        1
+       / \
+      2   3
+     / \
+    4   5
+```
+
+| Visita | Quando elabori il nodo | Risultato | Quando usarla |
+|---|---|---|---|
+| Preorder (DFS) | Prima dei figli | `1, 2, 4, 5, 3` | Passare ai figli un dato del padre, come il percorso dalla radice |
+| Inorder (DFS) | Dopo il ramo sinistro e prima del destro | `4, 2, 5, 1, 3` | Leggere le chiavi di un BST in ordine crescente |
+| Postorder (DFS) | Dopo entrambi i figli | `4, 5, 2, 3, 1` | Calcolare altezza o diametro dai risultati dei figli |
+| Level order (BFS) | Un livello alla volta, da sinistra a destra | `[1], [2, 3], [4, 5]` | Trovare la foglia più vicina alla radice |
+
+L'inorder qui comincia con `4, 2`. È un indizio che l'albero disegnato non è un BST, perché `4` si trova a sinistra di `2` ed è maggiore.
 
 ```python
 from dataclasses import dataclass
@@ -250,6 +290,66 @@ class TreeNode:
     left: "TreeNode | None" = None
     right: "TreeNode | None" = None
 
+tree = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+```
+
+**DFS.** Le tre visite usano le stesse due chiamate ricorsive. Cambia il punto in cui registri il valore. Qui le raccogliamo insieme per confrontarle. Per ottenere l'inorder basta tenere l'`append` tra le due chiamate e rimuovere gli altri due.
+
+```python
+# continua dall'esempio precedente
+def dfs_orders(root: TreeNode | None) -> tuple[list[int], list[int], list[int]]:
+    preorder, inorder, postorder = [], [], []
+
+    def visit(node: TreeNode | None) -> None:
+        if node is None:
+            return  # Un figlio assente non aggiunge valori.
+        preorder.append(node.val)   # Arrivo sul nodo.
+        visit(node.left)
+        inorder.append(node.val)    # Ho finito tutto il ramo sinistro.
+        visit(node.right)
+        postorder.append(node.val)  # Ora conosco entrambi i rami.
+
+    visit(root)
+    return preorder, inorder, postorder
+
+pre, mid, post = dfs_orders(tree)
+assert pre == [1, 2, 4, 5, 3]
+assert mid == [4, 2, 5, 1, 3]
+assert post == [4, 5, 2, 3, 1]
+assert dfs_orders(None) == ([], [], [])
+```
+
+**BFS.** Quando inizi il secondo livello la coda contiene `2` e `3`. Leggi la lunghezza una volta sola per lasciare `4` e `5` al giro successivo.
+
+```python
+# continua dall'esempio precedente
+from collections import deque
+
+def levels(root: TreeNode | None) -> list[list[int]]:
+    out, queue = [], deque([root] if root else [])
+    while queue:
+        level = []
+        for _ in range(len(queue)):  # Solo i nodi già in coda a inizio livello.
+            node = queue.popleft()
+            level.append(node.val)
+            for child in (node.left, node.right):
+                if child is not None:
+                    queue.append(child)  # Lo elaboreremo al prossimo livello.
+        out.append(level)
+    return out
+
+assert levels(tree) == [[1], [2, 3], [4, 5]]
+assert levels(None) == []
+```
+
+Tutte e quattro le visite richiedono `O(n)` tempo. Escludendo i risultati, la DFS ricorsiva usa `O(h)` per le chiamate aperte e la BFS `O(w)` per la coda, dove `w` è il numero massimo di nodi su un livello. Nei [grafi con cicli](#bfs-e-dfs-sullo-stesso-grafo) devi anche ricordare quali nodi hai già scoperto.
+
+### Diametro e validazione di un BST
+
+**Diametro in postorder.** Per un ramo vuoto l'altezza è `0`. In ogni nodo il percorso più lungo che passa per quel nodo può unire i due rami. Al padre puoi restituire solo l'altezza del ramo più lungo, contando anche il nodo corrente.
+
+```python
+# continua dall'esempio precedente
 def diameter(root: TreeNode | None) -> int:
     best = 0
     def height(node: TreeNode | None) -> int:
@@ -262,25 +362,7 @@ def diameter(root: TreeNode | None) -> int:
     height(root)
     return best
 
-tree = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
 assert diameter(tree) == 3  # 4 → 2 → 1 → 3
-```
-
-**BFS per livelli:** a ogni giro elabori esattamente i nodi presenti in coda all'inizio del giro.
-
-```python
-# continua dall'esempio precedente
-from collections import deque
-
-def levels(root: TreeNode | None) -> list[list[int]]:
-    out, queue = [], deque([root] if root else [])
-    while queue:
-        level = [queue.popleft() for _ in range(len(queue))]  # tutto il livello corrente
-        out.append([n.val for n in level])
-        queue.extend(c for n in level for c in (n.left, n.right) if c)
-    return out
-
-assert levels(tree) == [[1], [2, 3], [4, 5]]
 ```
 
 **Validare un BST:** ogni nodo eredita i limiti da *tutti* gli antenati, non solo dal padre, quindi passi l'intervallo ammesso verso il basso.
@@ -414,7 +496,7 @@ assert order == ["A", "B", "C", "D", "E"]
 assert distance == {"A": 0, "B": 1, "C": 1, "D": 2, "E": 2}
 ```
 
-**DFS. Dove arrivo se seguo prima il ramo di B?** Ogni chiamata lascia in sospeso il ciclo del nodo precedente. La pila delle chiamate cresce fino a `[A, B, D, E]`. Da `E` non partono frecce. Le chiamate terminano in ordine inverso e il ciclo di `A` riprende da `C`. Il primo percorso trovato per `E` ha **tre passi**.
+**DFS. Dove arrivo seguendo B?** La pila delle chiamate cresce fino a `[A, B, D, E]`. Ho raggiunto `E` in **tre passi**. Qui il ramo finisce. Le chiamate a `E`, `D` e `B` terminano e il ciclo di `A` riprende da `C`.
 
 ```python
 routes = {"A": ["B", "C"], "B": ["D"], "C": ["E"], "D": ["E"], "E": []}
@@ -440,7 +522,8 @@ assert dfs(routes, "A") == ["A", "B", "D", "E", "C"]
 
 - **Raggiungibilità e isole.** Vanno bene entrambe. Per contare i gruppi in un grafo non orientato, riparti da ogni nodo ancora da visitare. Ogni nuova partenza conta una componente.
 - **Costo minimo.** La BFS minimizza il numero di archi. Se ogni viaggio costa un euro, minimizza anche la spesa. Con costi diversi e non negativi usa [Dijkstra](#cammini-minimi-e-mst).
-- **Tempo e memoria.** Con liste di adiacenza, `V` nodi ed `E` archi, entrambe le visite costano `O(V + E)` tempo e `O(V)` spazio nel caso peggiore. Su un albero percorso dalla radice verso i figli, puoi evitare `seen`. Escluso l'output, la BFS usa spazio proporzionale alla larghezza massima e la DFS ricorsiva all'altezza.
+- **Su un grafo** con liste di adiacenza entrambe le visite costano `O(V + E)` tempo e `O(V)` spazio nel caso peggiore.
+- **Su un albero** percorso solo verso i figli puoi omettere `seen`. Escluso il risultato, lo spazio della BFS dipende dalla larghezza massima e quello della DFS ricorsiva dall'altezza.
 
 ### BFS e DFS su griglia
 
@@ -597,20 +680,21 @@ assert uf.find(0) == uf.find(1) and uf.find(1) != uf.find(2)
 - **Perché un dict ha lookup O(1)?** L'hash della chiave indica direttamente il bucket. È un caso medio: con molte collisioni degrada a `O(n)`.
 
 **Intermedio**
-- **Cos'è la complessità ammortizzata?** Il costo medio su una sequenza di operazioni. `append` raddoppia la capacità quando l'array è pieno, quindi le copie costano in totale `O(n)` su `n` inserimenti.
+- **Se aumentassi la capacità di una sola cella ogni volta, quanto costerebbero `n` inserimenti?** Se a ogni crescita copi tutti gli elementi, le copie diventano `1 + 2 + … + (n - 1)`, quindi `O(n²)` in totale. Ecco perché conviene [riservare più celle](#array-statici-e-dinamici).
 - **Quando un heap invece di ordinare?** Quando servono solo i top-k (`O(n log k)` contro `O(n log n)`) o quando gli elementi arrivano in streaming.
 - **Come implementi una cache LRU con `get` e `put` in `O(1)`?** Hash map dalla chiave al nodo di una lista doppiamente collegata ordinata per uso: a ogni accesso sposti il nodo in testa, quando sei pieno togli la coda. La lista doppia serve perché staccare un nodo richiede il precedente.
-- **[BFS o DFS](#bfs-e-dfs-sullo-stesso-grafo)?** La BFS usa una coda per procedere per livelli e minimizza il numero di archi. La DFS usa una pila per esplorare un ramo alla volta. Entrambe permettono di trovare le componenti di un grafo non orientato.
+- **Se inverto i vicini di A, cambia la distanza da E?** Nel [grafo dei magazzini](#bfs-e-dfs-sullo-stesso-grafo) la DFS ora trova prima `A → C → E`. La BFS continua a misurare due passi, anche se cambia l'ordine di visita.
+- **Se un albero ha un solo ramo destro, quali visite danno lo stesso ordine?** Preorder, inorder e BFS leggono i nodi dalla radice alla foglia. Il postorder li legge al contrario.
 - **Perché validare un BST confrontando solo con il padre è sbagliato?** Un nodo deve rispettare i limiti di tutti gli antenati: un 6 sotto il 3 nel sottoalbero sinistro di un 5 è maggiore del padre ma viola il BST.
 - **Lista di adiacenza o matrice?** Lista per grafi sparsi (memoria `O(V+E)`); matrice se il grafo è denso o servono controlli `O(1)` sugli archi.
-- **Perché le chiavi di un dict devono essere immutabili?** Se una chiave cambiasse, cambierebbe il suo hash e non si ritroverebbe più nel bucket giusto.
+- **Due chiavi hanno lo stesso hash. Perdo un valore?** Il dizionario controlla anche l'uguaglianza. Due chiavi diverse possono convivere anche se il loro hash coincide. Molte collisioni possono però rallentare la ricerca.
 
 **Avanzato**
 - **Perché un BST può degradare?** Inserendo dati già ordinati diventa una catena di altezza `n`. Gli alberi auto-bilancianti (AVL, red-black) garantiscono un'altezza `O(log n)`.
 - **Perché la mediana con due heap e non una lista ordinata?** Inserire in una lista ordinata costa `O(n)` per lo spostamento; con due heap l'inserimento è `O(log n)` e la mediana resta in cima.
 - **Perché Dijkstra fallisce con pesi negativi?** Fissa un nodo quando lo estrae, assumendo che nessun cammino futuro lo migliori: con archi negativi è falso. Serve Bellman-Ford.
 - **Cosa rende Union-Find quasi O(1)?** Path compression e union by rank/size insieme danno `O(α(n))`, dove α è l'inversa di Ackermann (≤ 4 in pratica).
-- **Spazio di una ricorsione?** `O(profondità)` per lo stack delle chiamate. In Python il limite di default è circa 1000 livelli.
+- **Una DFS ricorsiva su 1 000 nodi tiene aperte 1 000 chiamate?** Solo se l'albero è una catena. Conta l'altezza del ramo attivo. Un albero binario bilanciato con 1 000 nodi può avere appena 10 livelli.
 
 ## Approfondisci
 

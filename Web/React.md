@@ -1,14 +1,14 @@
 # React + TypeScript
 
 > Libreria per costruire interfacce come composizione di **componenti**: funzioni che ricevono dati e restituiscono la UI da mostrare.
-> Prerequisiti: [JavaScript](../Languages/JavaScript.md) · [TypeScript](../Languages/TypeScript.md) · Collegate: [Vue](Vue.md) · [Web e HTTP](Web%20e%20HTTP.md) · [Recipe React + FastAPI](../Recipes/React%20%2B%20FastAPI.md)
+> Prerequisiti: [JavaScript](JavaScript.md) · [TypeScript](TypeScript.md) · Collegate: [Vue](Vue.md) · [Web e HTTP](../Fundamentals/Web%20e%20HTTP.md) · [Recipe React + FastAPI](../Recipes/React%20%2B%20FastAPI.md)
 
 ## Modello mentale
 
 - **UI = f(stato).** Non modifichi il DOM a mano: descrivi come deve apparire la UI per un dato stato, e React aggiorna il DOM di conseguenza.
 - Un componente si **ri-renderizza** quando cambia il suo stato, quando si ri-renderizza il genitore o quando cambia un context che usa. "Render" significa solo chiamare di nuovo la funzione.
 - Ogni aggiornamento ha due fasi: **render** (calcola il nuovo albero, deve essere puro) e **commit** (applica al DOM solo le differenze). Il confronto tra albero vecchio e nuovo si chiama **reconciliation**.
-- Lo **stato è immutabile**: crei sempre un nuovo oggetto o array. React confronta i riferimenti con `Object.is`: se il riferimento non cambia, non ri-renderizza.
+- Tratta lo stato come una **fotografia del render corrente**. Se cambi un oggetto sul posto e passi lo stesso riferimento al setter, React può saltare l'aggiornamento. Per modificare una quantità crea un nuovo oggetto e un nuovo array.
 - Gli aggiornamenti di stato sono **pianificati e raggruppati** (batching): dopo `setX`, la variabile `x` nel render corrente non cambia.
 - I dati scendono tramite le **props**; gli eventi salgono tramite le **callback**. Lo stato condiviso si sposta nel primo antenato comune (*lifting state up*).
 - Gli **effetti** servono a sincronizzarsi con sistemi *esterni* (rete, timer, DOM, sottoscrizioni), non a calcolare dati derivati.
@@ -102,6 +102,8 @@ La `key` dice a React quale elemento è quale tra un render e l'altro. Deve esse
 
 ### useEffect e caricamento dati
 
+**Prova con una rete lenta.** Se passi da `pending` a `paid` prima che arrivi la prima risposta, quale lista deve rimanere visibile? Il cleanup annulla la richiesta precedente. Per l'esempio serve un'API che restituisca ordini con i campi indicati da `Order`.
+
 ```tsx
 import { useEffect, useState } from "react";
 
@@ -113,7 +115,8 @@ function useOrders(status: string) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/orders?status=${status}`, { signal: controller.signal })
+    setError(null);
+    fetch(`/api/orders?status=${encodeURIComponent(status)}`, { signal: controller.signal })
       .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
       .then(setOrders)
       .catch((e) => { if (e.name !== "AbortError") setError(e.message); });
@@ -155,14 +158,14 @@ export function useCart() {
 ## Performance
 
 - Prima **misura** con React DevTools Profiler. La maggior parte dei re-render è economica.
-- `React.memo(Component)` salta il render se le props sono uguali per riferimento. Ha senso solo se il genitore passa props stabili: oggetti e funzioni creati nel render cambiano ogni volta, ed è lì che servono `useMemo` e `useCallback`.
+- `React.memo(Component)` permette di saltare il render richiesto dal genitore se ogni prop è uguale secondo `Object.is`. Un nuovo oggetto creato a ogni render cambia riferimento. Prima di aggiungere `useMemo` o `useCallback`, misura il costo del render.
 - Sposta lo stato **in basso**, vicino a chi lo usa, così cambiandolo si ri-renderizza meno albero.
 - Liste molto lunghe: **virtualizzazione** (TanStack Virtual). Codice pesante: `React.lazy` + `<Suspense>` per lo split del bundle.
-- Il **React Compiler** (React 19) applica la memoization automaticamente, riducendo la necessità di `useMemo`/`useCallback`.
+- Se [configuri React Compiler](https://react.dev/learn/react-compiler/installation), il compilatore può applicare automaticamente molte di queste ottimizzazioni.
 
 ## Rendering concorrente
 
-Fino a React 17 un render bloccava il thread fino alla fine: filtrare una lista enorme a ogni tasto rendeva l'input lento. Da React 18 il render è **interrompibile**: l'architettura interna **Fiber** divide il lavoro in piccole unità, così React può gestire prima un tasto o un click e poi riprendere (o scartare) il render non urgente.
+Quando digiti in una ricerca, il campo deve aggiornarsi subito. Una lista costosa da ricalcolare può aspettare. React può interrompere un render di priorità inferiore per gestire un nuovo input. Una singola funzione JavaScript lenta può comunque bloccare il thread.
 
 Sta a te dire cosa **non è urgente**:
 
@@ -174,7 +177,7 @@ import { memo, useDeferredValue, useState } from "react";
 
 type Product = { id: number; name: string };
 
-// memo è indispensabile: senza, la lista si ri-renderizzerebbe comunque a ogni tasto
+// Con props stabili, memo può evitare il lavoro sulla lista durante la digitazione.
 const ProductList = memo(function ProductList({ products, filter }: { products: Product[]; filter: string }) {
   const visible = products.filter((p) => p.name.toLowerCase().includes(filter.toLowerCase()));
   return <ul>{visible.map((p) => <li key={p.id}>{p.name}</li>)}</ul>;
@@ -214,14 +217,22 @@ export function ProductSearch({ products }: { products: Product[] }) {
 **React Testing Library** testa ciò che vede l'utente, non i dettagli interni.
 
 ```tsx
-// illustrativo: richiede vitest/jest + @testing-library/react + user-event
+// ProductCard.test.tsx, con Vitest in ambiente jsdom
+import { test, expect, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ProductCard } from "./ProductCard";
 test("aggiunge un prodotto al carrello", async () => {
   const onAdd = vi.fn();
   render(<ProductCard product={{ id: 1, name: "Tazza", priceCents: 1299 }} onAdd={onAdd} />);
 
-  await userEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
+  const user = userEvent.setup();
+  const quantity = screen.getByRole("spinbutton");
+  await user.clear(quantity);
+  await user.type(quantity, "2");
+  await user.click(screen.getByRole("button", { name: "Aggiungi" }));
 
-  expect(onAdd).toHaveBeenCalledWith(1, 1);
+  expect(onAdd).toHaveBeenCalledWith(1, 2);
 });
 ```
 
@@ -229,15 +240,15 @@ test("aggiunge un prodotto al carrello", async () => {
 
 **Base**
 - **Props vs state?** Le props arrivano dal genitore e sono in sola lettura; lo state è locale al componente e cambiandolo si causa un re-render.
-- **Perché servono le key?** Permettono alla reconciliation di riconoscere quale elemento è quale tra un render e l'altro. Con l'indice come key, riordinare la lista confonde lo stato degli elementi.
+- **Dopo un riordino, la quantità di una tazza compare sulla penna. Cosa controlli?** Se la `key` è l'indice, lo stato resta associato alla posizione. Usa `key={product.id}` perché segua il prodotto.
 - **Componente controllato vs non controllato?** Nel controllato il valore vive nello stato React (validazione immediata, unica fonte di verità); nel non controllato vive nel DOM e lo leggi quando serve.
 - **Cos'è il virtual DOM?** La rappresentazione in memoria della UI: React confronta la nuova con la precedente e applica al DOM reale solo le differenze.
-- **React è una libreria o un framework?** Una libreria per la UI: routing, data fetching e build sono scelte separate (o le fornisce un framework come Next.js).
+- **Dove metti la quantità se anche il totale della pagina deve aggiornarsi?** Nel più vicino genitore comune. La scheda prodotto riceve il valore e una funzione per cambiarlo, il totale si calcola sugli stessi dati.
 - **Cos'è il prop drilling e come lo eviti?** Passare props attraverso molti livelli che non le usano. Si risolve con la composizione (`children`), con il Context o con uno store.
 
 **Intermedio**
 - **Perché `setCount(count + 1)` due volte incrementa di 1?** Entrambe le chiamate leggono lo stesso `count` del render corrente. Con `setCount((c) => c + 1)` ogni aggiornamento parte dal valore precedente.
-- **Quando si ri-renderizza un componente?** Quando cambia il suo stato, quando si ri-renderizza il genitore o quando cambia un context letto. Le props uguali non bastano a evitarlo senza `memo`.
+- **Un render implica sempre un cambiamento visibile?** React calcola l'interfaccia, poi nella fase di *commit* aggiorna il DOM dove serve. Con lo stesso risultato può lasciare il DOM intatto.
 - **A cosa serve il cleanup di `useEffect`?** Annulla ciò che l'effetto ha avviato (richieste, sottoscrizioni, timer) prima del prossimo effetto e allo smontaggio. Evita leak e race condition.
 - **`useMemo` vs `useCallback`?** `useMemo` memorizza il risultato di un calcolo, `useCallback` una funzione. Servono per calcoli costosi o per passare riferimenti stabili a componenti memoizzati.
 - **Perché le regole degli hook?** React identifica lo stato di ogni hook in base all'ordine di chiamata: chiamarli in modo condizionale sposterebbe gli stati tra un render e l'altro.

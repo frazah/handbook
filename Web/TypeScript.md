@@ -1,16 +1,16 @@
 # TypeScript
 
 > JavaScript con un sistema di tipi statico. Trova errori prima dell'esecuzione e rende espliciti i contratti tra moduli, API e componenti.
-> Prerequisito: [JavaScript](JavaScript.md) · Collegate: [React](../Web/React.md) · [Vue](../Web/Vue.md)
+> Prerequisito: [JavaScript](JavaScript.md) · Collegate: [React](React.md) · [Vue](Vue.md)
 
 ## Modello mentale
 
 - **I tipi spariscono a runtime** (*type erasure*): `tsc` controlla e poi emette JavaScript puro. Nessun tipo protegge da dati esterni non validati.
-- **Tipizzazione strutturale:** due tipi sono compatibili se hanno la stessa *forma*, indipendentemente dal nome (diverso da Java/C#).
+- **Tipizzazione strutturale.** Se una funzione richiede `{ id: number }`, puoi passarle una variabile `customer` che contiene sia `id` numerico sia `email`. Contano i campi richiesti e i loro tipi.
 - **Inferenza:** scrivi i tipi ai confini (parametri, valori di ritorno pubblici, dati esterni), lascia inferire il resto.
 - Un tipo è un **insieme di valori**: `|` è l'unione, `&` l'intersezione, `never` è l'insieme vuoto, `unknown` contiene tutto.
 - Il **narrowing** restringe un tipo largo dentro un ramo di codice, in base ai controlli che fai (`typeof`, `in`, discriminanti).
-- `strict: true` è l'unica configurazione sensata per un progetto nuovo.
+- Parti con `strict: true`. Per un progetto già avviato puoi introdurre i controlli gradualmente, iniziando dai moduli che gestiscono dati esterni.
 
 ## Sintassi al volo
 
@@ -71,6 +71,8 @@ type PaidOrder = Entity & { status: "paid"; total: Money }; // intersezione
 
 ## Narrowing e union discriminate
 
+**Prova prima del codice.** Se il pagamento è stato rifiutato, avrebbe senso leggere `transactionId`? Definisci gli esiti in modo che il compilatore impedisca proprio questa lettura.
+
 Una **union discriminata** ha un campo letterale comune (il *discriminante*) che permette a TS di capire quale variante hai in mano. È il modo idiomatico di modellare stati.
 
 ```ts
@@ -111,7 +113,9 @@ function isOrder(value: unknown): value is Order { // type guard: se true, value
 }
 
 async function fetchOrder(id: number): Promise<Order> {
-  const data: unknown = await (await fetch(`/api/orders/${id}`)).json();
+  const response = await fetch(`/api/orders/${id}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const data: unknown = await response.json();
   if (!isOrder(data)) throw new Error(`Risposta non valida per l'ordine ${id}`);
   return data; // Order, verificato
 }
@@ -124,8 +128,8 @@ Un generico è un **parametro di tipo**: la funzione funziona con molti tipi e c
 ```ts
 // continua dall'esempio precedente (tipi Order e Status)
 // Raggruppa qualsiasi lista in base a una chiave che sia stringa.
-function groupBy<T, K extends string>(items: T[], keyOf: (item: T) => K): Record<K, T[]> {
-  const groups = {} as Record<K, T[]>;
+function groupBy<T, K extends string>(items: T[], keyOf: (item: T) => K): Partial<Record<K, T[]>> {
+  const groups: Partial<Record<K, T[]>> = Object.create(null);
   for (const item of items) {
     (groups[keyOf(item)] ??= []).push(item);
   }
@@ -133,7 +137,8 @@ function groupBy<T, K extends string>(items: T[], keyOf: (item: T) => K): Record
 }
 
 const orders: Order[] = [{ id: 1, status: "paid", totalCents: 2599 }];
-const byStatus = groupBy(orders, (o) => o.status); // Record<Status, Order[]>
+const byStatus = groupBy(orders, (o) => o.status); // Partial<Record<Status, Order[]>>
+const pendingCount = byStatus.pending?.length ?? 0; // 0, nessun ordine in attesa
 
 // keyof + indexed access: la proprietà letta e il suo tipo restano collegati.
 function pluck<T, K extends keyof T>(items: T[], key: K): T[K][] {
@@ -190,13 +195,13 @@ Gli `enum` generano codice JavaScript a runtime e hanno qualche stranezza (gli e
 ## Domande da colloquio
 
 **Base**
-- **Cosa fa TypeScript a runtime?** Niente: i tipi vengono rimossi in compilazione. Per i dati esterni serve una validazione a runtime.
+- **Che succede se il server restituisce `id: "7"` e scrivo `as Order`?** Il campo resta una stringa. Il controllo `isOrder` dell'esempio rileva il tipo inatteso prima di usare i dati.
 - **`type` vs `interface`?** Per gli oggetti sono quasi equivalenti. `interface` si estende e si unisce (declaration merging); `type` esprime unioni, tuple, tipi mappati e condizionali.
 - **`any` vs `unknown`?** `any` disattiva i controlli; `unknown` accetta qualsiasi valore ma obbliga a restringerlo prima dell'uso. Per i dati esterni si usa `unknown`.
 
 **Intermedio**
-- **Cos'è la tipizzazione strutturale?** La compatibilità dipende dalla forma: un oggetto con i campi richiesti è assegnabile anche se dichiarato con un altro tipo. Conseguenza: due tipi con nomi diversi ma stessa forma sono intercambiabili.
-- **Cos'è una union discriminata?** Un'unione di oggetti con un campo letterale comune; controllandolo, TS restringe il tipo. Con `never` nel `default` hai un controllo di esaustività a compile time.
+- **Perché `groupBy` restituisce `Partial<Record<Status, Order[]>>`?** Se ci sono solo ordini pagati, la proprietà `pending` manca. Il tipo segnala che prima di leggere `length` occorre gestire quel caso.
+- **Aggiungo l'esito `refunded` a `PaymentResult`. Dove emerge il ramo dimenticato?** Nel `default` di `describe`. Finché lo `switch` lascia un caso possibile, `result` non è assegnabile a `never`.
 - **A cosa servono i generics?** A scrivere codice riutilizzabile conservando le relazioni tra tipi (input `T` → output `T`). I vincoli `extends` limitano i tipi ammessi.
 - **Type guard vs `as`?** Un type guard verifica a runtime e restringe il tipo; `as` afferma il tipo senza controllo: se l'affermazione è falsa, l'errore emerge più avanti.
 - **Perché `satisfies`?** Verifica che un valore rispetti un tipo senza allargarlo, conservando i letterali specifici per l'inferenza.
