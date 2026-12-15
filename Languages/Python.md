@@ -31,11 +31,15 @@
 
 ### Per gli esercizi di coding
 
+Per scegliere quale elemento estrarre, confronta [pila, coda, deque e heap](#pila-coda-deque-e-heap). Per scegliere come visitare alberi e grafi, confronta [BFS e DFS](../Fundamentals/Big-O%20e%20strutture%20dati.md#bfs-e-dfs-sullo-stesso-grafo).
+
 | Strumento | Uso tipico |
 |---|---|
 | `Counter(xs)` | frequenze; `.most_common(k)`; `c1 == c2` per gli anagrammi |
 | `defaultdict(list)` | raggruppare senza controllare se la chiave esiste |
-| `deque(xs)`, `deque(maxlen=k)` | coda BFS: `append`, `appendleft`, `pop`, `popleft` in `O(1)` |
+| `stack = []` | pila per DFS con `stack.append(x)` e `stack.pop()` |
+| `q = deque()` | coda per BFS con `q.append(x)` e `q.popleft()` |
+| `deque(maxlen=k)` | finestra con al massimo `k` elementi. A coda piena un nuovo `append` scarta il primo elemento |
 | `heapq` | min-heap su una lista: `heapify` (`O(n)`), `heappush`/`heappop` (`O(log n)`), `h[0]` = minimo, `nlargest`; max-heap con `-x` |
 | `bisect_left(a, x)` | posizione di inserimento in una lista ordinata, `O(log n)` |
 | `sorted(xs, key=..., reverse=True)` | ordinamento **stabile**; chiavi multiple con tuple |
@@ -67,7 +71,7 @@ assert -heap[0] == 2599
 ```
 
 **Trappole frequenti:**
-- La ricorsione profonda supera il limite (~1000): `sys.setrecursionlimit(10**6)` oppure riscrivi in modo iterativo.
+- Se i rami possono essere molto profondi, usa una [DFS con pila esplicita](../Fundamentals/Big-O%20e%20strutture%20dati.md#bfs-e-dfs-su-griglia) per evitare `RecursionError`.
 - Costruire stringhe con `+=` in un ciclo: usa `"".join(parts)`.
 - `list.pop(0)` e `x in list` costano `O(n)`: usa `deque` e `set`.
 - Gli interi hanno precisione arbitraria (niente overflow); la divisione intera è `//`, e `-7 // 2 == -4` (arrotonda verso -∞). Per troncare verso zero, come in C o Java (es. *Evaluate Reverse Polish Notation*), usa `int(a / b)`.
@@ -84,9 +88,9 @@ Il costo delle operazioni è spiegato in [Big-O e strutture dati](../Fundamental
 |---|---|---|
 | Dichiarare | `skus = []` · `skus = ["MUG", "PEN"]` · `list(range(5))` · `[0] * n` | |
 | Leggere / scrivere | `skus[0]` · `skus[-1]` (ultimo) · `skus[1] = "BAG"` | `O(1)` |
-| Aggiungere in coda | `skus.append("BAG")` · `skus.extend(["CAP", "HAT"])` · `skus += [...]` | `O(1)`* |
+| Aggiungere in coda | `skus.append("BAG")` · `skus.extend(["CAP", "HAT"])` · `skus += [...]` | `O(1)`* per `append`, `O(k)` per aggiungere `k` elementi |
 | Inserire in posizione | `skus.insert(0, "NEW")` | `O(n)` |
-| Rimuovere | `skus.pop()` (ultimo, `O(1)`) · `skus.pop(i)` · `skus.remove("PEN")` (prima occorrenza) · `del skus[i]` | `O(n)` |
+| Rimuovere | `skus.pop()` (ultimo, `O(1)`) · `skus.pop(i)` · `skus.remove("PEN")` (prima occorrenza) · `del skus[i]` | `O(1)`* in fondo con `pop()`, `O(n)` nel caso generale |
 | Cercare | `"MUG" in skus` · `skus.index("MUG")` · `skus.count("MUG")` | `O(n)` |
 | Slicing (copia) | `skus[1:3]` · `skus[:2]` · `skus[::-1]` · `skus[:]` | `O(k)` |
 | Ordinare | `skus.sort()` (in place) · `sorted(skus)` (nuova lista) · `key=len, reverse=True` | `O(n log n)` |
@@ -166,7 +170,67 @@ Attenzione: con `defaultdict` anche una lettura (`d["zoe"]`) inserisce la chiave
 
 Si usa per valori a dimensione fissa (coordinate, chiavi composte come `(customer_id, month)`) e per restituire più valori da una funzione.
 
-Deque e heap sono nella tabella [Per gli esercizi di coding](#per-gli-esercizi-di-coding).
+### Pila, coda, deque e heap
+
+Arrivano tre valori nell'ordine `30, 10, 20`. **Quale esce per primo?** Dipende dalla regola che usi per estrarli.
+
+| Nome nell'esercizio | Regola | Equivalente in Python | Ordine di uscita | Quando usarla |
+|---|---|---|---|---|
+| **Stack** = **pila** | LIFO (*Last In, First Out*), esce l'ultimo arrivato | `stack = []`<br>`stack.append(x)`<br>`stack.pop()` | `20 → 10 → 30` | Annullare l'ultima azione, chiudere parentesi, DFS |
+| **Queue** = **coda** | FIFO (*First In, First Out*), esce il primo arrivato | `queue = deque()`<br>`queue.append(x)`<br>`queue.popleft()` | `30 → 10 → 20` | Servire richieste in ordine di arrivo, BFS |
+| **Deque** = **coda a due estremità** | Scegli il lato a ogni operazione | `pending = deque()`<br>`pending.appendleft(x)` / `pending.popleft()`<br>`pending.append(x)` / `pending.pop()` | Con inserimenti a destra, puoi estrarre prima `30` da sinistra o `20` da destra | Aggiungere e togliere elementi da entrambi i lati |
+| **Priority queue** = **coda di priorità** | Con un min-heap esce il valore più piccolo | `heap = []`<br>`heapq.heappush(heap, x)`<br>`heapq.heappop(heap)` | `10 → 20 → 30` | Gestire scadenze, scegliere ogni volta il minimo |
+
+`stack`, `queue`, `pending` e `heap` sono nomi di variabili scelti per gli esempi. La regola di uscita dipende dalle operazioni che usi.
+
+**Come distinguere `deque` da `dequeue`**
+
+- **`deque`** (*double-ended queue*) è il contenitore. Ha due estremità e puoi inserire o estrarre elementi da entrambi i lati.
+- **Enqueue** è l'operazione di aggiungere un elemento in fondo alla coda. In Python usi `queue.append(x)`.
+- **Dequeue** è l'operazione di estrarre l'elemento in testa. In Python usi `queue.popleft()`.
+
+```python
+from collections import deque  # classe per creare una coda a due estremità
+import heapq                   # modulo con le funzioni per gestire un heap su una lista
+
+values = [30, 10, 20]
+stack = []       # Pila LIFO. Usiamo la fine della lista come cima.
+queue = deque()  # Coda FIFO. La testa è a sinistra e il fondo è a destra.
+heap = []        # Min-heap. Le funzioni di heapq tengono il minimo all'indice 0.
+
+for x in values:
+    stack.append(x)          # push sulla pila, aggiunge in cima
+    queue.append(x)          # enqueue, aggiunge in fondo alla coda
+    heapq.heappush(heap, x)  # inserisce x e ripristina la regola del min-heap
+
+# Peek significa leggere il prossimo elemento senza rimuoverlo.
+assert stack[-1] == 20  # cima della pila
+assert queue[0] == 30   # testa della coda
+assert heap[0] == 10    # minimo tra tutti i valori inseriti
+
+# Ogni estrazione restituisce il valore e lo rimuove.
+assert stack.pop() == 20          # pop dalla pila, esce l'ultimo inserito
+assert queue.popleft() == 30      # dequeue, esce il primo inserito
+assert heapq.heappop(heap) == 10  # esce il minimo e il nuovo minimo va in cima
+```
+
+**Come leggere una `deque` nel codice.** Guarda da che lato entrano ed escono gli elementi. In [NeetCode](../NeetCode.ipynb), *Same Tree* usa due `deque` come pile perché aggiunge e toglie a destra. *Maximum Depth of Binary Tree* estrae a sinistra e procede per livelli.
+
+```python
+from collections import deque
+
+pending = deque(["B"])         # coda a due estremità con un solo elemento
+pending.appendleft("A")        # inserisce a sinistra → [A, B]
+pending.append("C")            # inserisce a destra   → [A, B, C]
+assert pending.popleft() == "A"  # estrae da sinistra → [B, C]
+assert pending.pop() == "C"      # estrae da destra   → [B]
+assert list(pending) == ["B"]
+```
+
+- **Costi.** Su una `deque` le quattro operazioni agli estremi costano `O(1)`. Per una pila basta una `list` con `append()` e `pop()` in `O(1)` ammortizzato. Per una coda evita `list.pop(0)`, che sposta gli elementi rimanenti in `O(n)`.
+- **Contenitore vuoto.** `pop()`, `popleft()` e `heappop()` sollevano `IndexError` se non c'è nulla da estrarre. Per svuotare una coda usa `while queue:`.
+- **Priorità.** Un [heap binario](../Fundamentals/Big-O%20e%20strutture%20dati.md#heap-coda-di-priorità) è una struttura con cui puoi realizzare una coda di priorità. Con `heapq`, `heap[0]` legge il minimo in `O(1)`. Inserirlo o estrarlo costa al più `O(log n)`. Per ottenere il minimo usa `heappop`, perché `heap.pop()` toglie l'ultimo elemento della lista.
+- **Thread.** Per scambiare lavoro tra thread c'è anche [`queue.Queue`](https://docs.python.org/3/library/queue.html#queue.Queue) con `put()` e `get()`. Per gli esercizi di [BFS e DFS](../Fundamentals/Big-O%20e%20strutture%20dati.md#bfs-e-dfs-sullo-stesso-grafo) bastano `deque` e `list`.
 
 ### Comprehension e trasformazioni
 
@@ -421,5 +485,5 @@ def stock() -> dict[str, int]:  # ogni test riceve un dict nuovo
 ## Approfondisci
 
 - [Python Tutorial](https://docs.python.org/3/tutorial/) · [Data model](https://docs.python.org/3/reference/datamodel.html)
-- [`collections`](https://docs.python.org/3/library/collections.html) · [`itertools`](https://docs.python.org/3/library/itertools.html) · [`asyncio`](https://docs.python.org/3/library/asyncio.html)
+- [`deque`](https://docs.python.org/3/library/collections.html#collections.deque) · [`heapq`](https://docs.python.org/3/library/heapq.html) · [`collections`](https://docs.python.org/3/library/collections.html) · [`itertools`](https://docs.python.org/3/library/itertools.html) · [`asyncio`](https://docs.python.org/3/library/asyncio.html)
 - [pytest](https://docs.pytest.org/) · [Packaging (pyproject.toml)](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/)

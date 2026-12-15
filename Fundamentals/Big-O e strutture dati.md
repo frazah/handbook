@@ -13,7 +13,7 @@
 - Dimezzare il problema a ogni passo → `O(log n)`. 
 - Ordinare → `O(n log n)`.
 - Cicli annidati sullo stesso input → si moltiplicano (`O(n²)`); passi in sequenza → si sommano e domina il maggiore.
-- La struttura giusta trasforma una ricerca `O(n)` in `O(1)` (set/dict) oppure `O(log n)` (heap, BST, ricerca binaria): è l'ottimizzazione più frequente negli esercizi.
+- Per cercare un valore, un set o un dict impiega `O(1)` in media e la ricerca binaria su un array ordinato `O(log n)`. Un min-heap dà accesso in `O(1)` al minimo, mentre cercare un altro valore può costare `O(n)`.
 
 ## Sintassi al volo
 
@@ -24,9 +24,9 @@ Checklist per scegliere la struttura:
 | Se ti serve… | Usa |
 |---|---|
 | "L'ho già visto?" / conteggi | `set` / `dict` / `Counter` |
-| Elementi in ordine FIFO, BFS | `deque` |
-| Annullare l'ultimo, parentesi, "prossimo maggiore" | stack (lista) |
-| Ripetutamente il min/max, top-k | heap |
+| Ordine di arrivo, visita per livelli | [Coda FIFO](#stack-code-e-deque) per la [BFS](#bfs-e-dfs-sullo-stesso-grafo) |
+| Annullare l'ultima azione, parentesi, visita in profondità | [Pila LIFO](#stack-code-e-deque) per la [DFS](#bfs-e-dfs-sullo-stesso-grafo) |
+| Ripetutamente il min/max, top-k | [Heap](#heap-coda-di-priorità) |
 | Mediana di valori che arrivano in streaming | due heap |
 | Inserire/togliere in mezzo dato il nodo, LRU | linked list (doppia) + hash map |
 | Ricerca in dati ordinati | ricerca binaria (`bisect`) |
@@ -67,8 +67,9 @@ Accesso 1, Ricerca n, inserimento n, rimozione n
 |---|---|---|
 | Array dinamico | `list` | `Array` |
 | Hash map / set | `dict`, `set`, `Counter` | `Map`, `Set` (meglio di `{}` per chiavi dinamiche) |
-| Deque / coda | `collections.deque` | nessuna: array + indice di testa |
-| Heap | `heapq` (min-heap) | nessuno: va scritto ([esempio](../Languages/JavaScript.md#per-gli-esercizi-di-coding)) |
+| Pila (stack) | `list` | `Array` con `push` e `pop` |
+| Coda (queue) | `collections.deque` | array con indice di testa |
+| Heap | `heapq` | nessuno: va scritto ([esempio](../Languages/JavaScript.md#per-gli-esercizi-di-coding)) |
 | Ordinato | `bisect` su lista ordinata | nessuno nativo |
 
 ## Array
@@ -165,24 +166,25 @@ assert pair_within_budget([1299, 500, 2500, 700], 1999) == (0, 3)  # O(n) invece
 
 ## Stack, code e deque
 
-**Stack (LIFO):** parentesi bilanciate, undo, DFS iterativa, monotonic stack.  
-**Coda (FIFO):** BFS, elaborazione di job in ordine di arrivo.  
-In Python `list.pop(0)` è `O(n)`: per le code usa `deque.popleft()`, che è `O(1)`.
+Per capire se stai usando una **pila** (*stack*) o una **coda** (*queue*), osserva quale elemento viene estratto. Immagina di aver inserito, nell'ordine, `A`, `B` e `C`.
 
-```python
-from collections import deque
+| Struttura | Come si usa | Prima estrazione | Esempio |
+|---|---|---|---|
+| Pila, LIFO | Inserisci e togli dallo stesso lato | `C`, l'ultimo entrato | In `([])` devi chiudere prima la parentesi quadra |
+| Coda, FIFO | Inserisci in fondo e togli dalla testa | `A`, il primo entrato | La prima richiesta in attesa viene servita per prima |
+| Deque, coda a due estremità | Puoi inserire e togliere da entrambi i lati | `A` da sinistra o `C` da destra | Per il massimo in una finestra scorrevole elimini gli indici scaduti da un lato e quelli inutili dall'altro |
 
-pending = deque(["order-101", "order-102"])
-pending.append("order-103")      # arriva un nuovo ordine
-next_order = pending.popleft()   # O(1); con list.pop(0) sarebbe O(n)
-assert next_order == "order-101"
-```
+Una `deque` può funzionare sia da pila sia da coda. Se inserisci a destra, con `pop()` estrai l'ultimo arrivato e con `popleft()` estrai il primo. Vedi le [operazioni in Python](../Languages/Python.md#pila-coda-deque-e-heap) e il loro effetto su [DFS e BFS](#bfs-e-dfs-sullo-stesso-grafo).
 
 ## Heap (coda di priorità)
 
-Albero binario completo salvato in un array: il minimo sta sempre in cima, ma il resto **non** è ordinato.  
-Usalo quando ti serve *ripetutamente* "il più piccolo/grande": code di priorità, top-k, mediana in streaming.  
-`heapq` è solo un min-heap: per un max-heap inserisci `-valore`; `heapify` trasforma una lista in heap in `O(n)`.
+Una **coda di priorità** (*priority queue*) estrae l'elemento più urgente secondo una regola scelta da te. Un **heap binario** è un modo efficiente per implementarla. È un albero riempito per livelli, da sinistra a destra, rappresentato con una lista.
+
+- In un **min-heap** ogni genitore è minore o uguale ai figli. In cima trovi il minimo. In un **max-heap** vale la relazione opposta e in cima trovi il massimo.
+- `[1, 4, 2]` è un min-heap valido. Il genitore `1` precede entrambi i figli, che tra loro possono stare in qualunque ordine. Per cercare un valore arbitrario potresti dover leggere tutta la lista.
+- Quando inserisci un elemento, lo aggiungi in fondo e lo fai risalire finché la regola è di nuovo rispettata. Quando estrai la cima, porti in cima l'ultimo elemento e lo fai scendere. Attraversi al massimo `O(log n)` livelli.
+
+In Python `heapq.heapify(h)` trasforma una lista in min-heap in `O(n)`. Per un max-heap numerico puoi negare i valori, come in *Last Stone Weight*. Da Python 3.14 sono disponibili anche [`heapify_max`, `heappush_max` e `heappop_max`](https://docs.python.org/3/library/heapq.html#heapq.heapify_max).
 
 ```python
 import heapq
@@ -340,7 +342,7 @@ Negli esercizi: con il jolly `.` (Design Add and Search Words) provi tutti i fig
 
 ## Grafi
 
-Nodi e archi, diretti o no, pesati o no. Due rappresentazioni:
+Un grafo descrive oggetti (**nodi**) e collegamenti (**archi**). Un arco può avere una direzione e un peso, per esempio il costo di trasporto. Indichiamo con `V` il numero di nodi e con `E` il numero di archi.
 
 | | Lista di adiacenza | Matrice di adiacenza |
 |---|---|---|
@@ -360,11 +362,91 @@ for a, b in routes:
 assert graph["BOL"] == ["MIL", "ROM"]
 ```
 
-Un grafo è un albero che può avere cicli: serve un insieme di **visitati**. Una griglia è un grafo implicito: i vicini di `(r, c)` sono le 4 celle adiacenti. Costo `O(V + E)` (griglia: `O(righe · colonne)`).
+Un **albero** è un grafo non orientato, connesso e senza cicli. Quando scegli una radice puoi percorrerlo dal padre ai figli. In un grafo puoi tornare al punto di partenza o raggiungere lo stesso nodo da più strade. Tieni traccia dei nodi già scoperti per evitare di visitarli più volte.
+
+### BFS e DFS sullo stesso grafo
+
+Una visita parte da un nodo e segue i collegamenti per esplorare i nodi raggiungibili. **BFS** e **DFS** scelgono in ordine diverso il prossimo nodo da esplorare.
+
+| | BFS (*Breadth-First Search*) | DFS (*Depth-First Search*) |
+|---|---|---|
+| In italiano | Visita in **ampiezza** | Visita in **profondità** |
+| Come procede | Prima tutti i vicini, poi i vicini dei vicini | Segue un ramo finché può, poi torna all'ultimo bivio aperto |
+| Dove ricorda il lavoro in sospeso | Coda FIFO | Pila LIFO esplicita o pila delle chiamate ricorsive |
+| Quando sceglierla | Livelli di un albero, numero minimo di passi, nodo più vicino | Esplorare scelte, tornare sui propri passi, calcolare risultati dai figli al padre |
+
+Immagina cinque magazzini con collegamenti a senso unico. Ogni freccia vale un viaggio. Partendo da `A` consideriamo `B` prima di `C`.
+
+```text
+A ──→ B ──→ D
+│           │
+↓           ↓
+C ────────→ E
+```
+
+| Visita | Ordine in cui elaboro i nodi | Primo percorso trovato da A a E |
+|---|---|---|
+| BFS | `A, B, C, D, E` | `A → C → E` (2 viaggi) |
+| DFS | `A, B, D, E, C` | `A → B → D → E` (3 viaggi) |
+
+**BFS. Quanti viaggi servono per arrivare a E?** Dopo `A`, la coda contiene `[B, C]`. Elaborando `B` aggiungo `D` in fondo. Ora la coda è `[C, D]`, quindi tocca a `C`. Da lì scopro `E` in **due passi**. Quando elaboro `D`, `E` ha già la sua distanza minima.
+
+```python
+from collections import deque
+
+routes = {"A": ["B", "C"], "B": ["D"], "C": ["E"], "D": ["E"], "E": []}
+
+def bfs(graph, start):
+    queue = deque([start])
+    distance = {start: 0}  # le chiavi indicano anche i nodi già scoperti
+    order = []
+    while queue:
+        node = queue.popleft()  # prima chi aspetta da più tempo
+        order.append(node)
+        for neighbor in graph[node]:
+            if neighbor not in distance:
+                distance[neighbor] = distance[node] + 1  # segna prima di accodare
+                queue.append(neighbor)
+    return order, distance
+
+order, distance = bfs(routes, "A")
+assert order == ["A", "B", "C", "D", "E"]
+assert distance == {"A": 0, "B": 1, "C": 1, "D": 2, "E": 2}
+```
+
+**DFS. Dove arrivo se seguo prima il ramo di B?** Ogni chiamata lascia in sospeso il ciclo del nodo precedente. La pila delle chiamate cresce fino a `[A, B, D, E]`. Da `E` non partono frecce. Le chiamate terminano in ordine inverso e il ciclo di `A` riprende da `C`. Il primo percorso trovato per `E` ha **tre passi**.
+
+```python
+routes = {"A": ["B", "C"], "B": ["D"], "C": ["E"], "D": ["E"], "E": []}
+
+def dfs(graph, start):
+    seen = set()
+    order = []
+
+    def visit(node):
+        seen.add(node)  # anche se un arco torna indietro, il nodo è già segnato
+        order.append(node)
+        for neighbor in graph[node]:
+            if neighbor not in seen:
+                visit(neighbor)  # finisci questo ramo prima del vicino successivo
+
+    visit(start)
+    return order
+
+assert dfs(routes, "A") == ["A", "B", "D", "E", "C"]
+```
+
+**Ordine di visita e percorso sono diversi.** Dopo `E` la DFS visita `C` tornando ad `A`. Nel grafo manca un arco `E → C`. Cambiando l'ordine dei vicini può cambiare la visita, ma le distanze della BFS restano uguali.
+
+- **Raggiungibilità e isole.** Vanno bene entrambe. Per contare i gruppi in un grafo non orientato, riparti da ogni nodo ancora da visitare. Ogni nuova partenza conta una componente.
+- **Costo minimo.** La BFS minimizza il numero di archi. Se ogni viaggio costa un euro, minimizza anche la spesa. Con costi diversi e non negativi usa [Dijkstra](#cammini-minimi-e-mst).
+- **Tempo e memoria.** Con liste di adiacenza, `V` nodi ed `E` archi, entrambe le visite costano `O(V + E)` tempo e `O(V)` spazio nel caso peggiore. Su un albero percorso dalla radice verso i figli, puoi evitare `seen`. Escluso l'output, la BFS usa spazio proporzionale alla larghezza massima e la DFS ricorsiva all'altezza.
 
 ### BFS e DFS su griglia
 
-**DFS** per connettività e componenti (isole): da ogni cella non visitata parte una visita che marca tutta la componente. Usa uno stack esplicito: in Python la ricorsione si ferma a circa 1000 livelli.
+Una griglia è un grafo implicito. Ogni cella è un nodo e puoi calcolarne i vicini spostandoti di una posizione in alto, in basso, a destra o a sinistra. Con quattro direzioni, entrambe le visite richiedono `O(righe · colonne)` tempo.
+
+**DFS iterativa.** Per contare le isole, da ogni cella di terra ancora da visitare esplori tutta la terra collegata. Qui una pila esplicita evita il limite di ricorsione di Python. Nel [notebook NeetCode](../NeetCode.ipynb) trovi lo stesso problema, *Number of Islands*, risolto con una coda.
 
 ```python
 def count_islands(grid: list[str]) -> int:
@@ -518,7 +600,7 @@ assert uf.find(0) == uf.find(1) and uf.find(1) != uf.find(2)
 - **Cos'è la complessità ammortizzata?** Il costo medio su una sequenza di operazioni. `append` raddoppia la capacità quando l'array è pieno, quindi le copie costano in totale `O(n)` su `n` inserimenti.
 - **Quando un heap invece di ordinare?** Quando servono solo i top-k (`O(n log k)` contro `O(n log n)`) o quando gli elementi arrivano in streaming.
 - **Come implementi una cache LRU con `get` e `put` in `O(1)`?** Hash map dalla chiave al nodo di una lista doppiamente collegata ordinata per uso: a ogni accesso sposti il nodo in testa, quando sei pieno togli la coda. La lista doppia serve perché staccare un nodo richiede il precedente.
-- **BFS o DFS?** BFS per il cammino minimo in archi e per lavorare per livelli; DFS per connettività e cicli. Nella BFS marca il nodo quando entra in coda, non quando esce.
+- **[BFS o DFS](#bfs-e-dfs-sullo-stesso-grafo)?** La BFS usa una coda per procedere per livelli e minimizza il numero di archi. La DFS usa una pila per esplorare un ramo alla volta. Entrambe permettono di trovare le componenti di un grafo non orientato.
 - **Perché validare un BST confrontando solo con il padre è sbagliato?** Un nodo deve rispettare i limiti di tutti gli antenati: un 6 sotto il 3 nel sottoalbero sinistro di un 5 è maggiore del padre ma viola il BST.
 - **Lista di adiacenza o matrice?** Lista per grafi sparsi (memoria `O(V+E)`); matrice se il grafo è denso o servono controlli `O(1)` sugli archi.
 - **Perché le chiavi di un dict devono essere immutabili?** Se una chiave cambiasse, cambierebbe il suo hash e non si ritroverebbe più nel bucket giusto.

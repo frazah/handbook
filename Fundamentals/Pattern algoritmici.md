@@ -32,10 +32,12 @@
 | "somma di un intervallo", "sottoarray con somma k" | [Prefix sum](#prefix-sum) |
 | ordinato (anche ruotato), "minimo valore tale che…", `n` enorme | [Ricerca binaria](#ricerca-binaria) |
 | intervalli, prenotazioni, sovrapposizioni | [Intervalli](#intervalli) |
-| parentesi, "prossimo maggiore/minore", istogramma | [Stack monotono](#stack-e-stack-monotono) |
+| parentesi da chiudere, ultima azione da annullare | [Pila (stack)](Big-O%20e%20strutture%20dati.md#stack-code-e-deque) |
+| "prossimo maggiore/minore", istogramma | [Stack monotono](#stack-e-stack-monotono) |
 | lista collegata: inverti, unisci, ciclo, metà | [Linked list](Big-O%20e%20strutture%20dati.md#linked-list) |
 | "k più grandi/vicini/frequenti", mediana in streaming | [Heap](Big-O%20e%20strutture%20dati.md#heap-coda-di-priorità) |
-| "si può raggiungere?", una scelta locale che non serve rivedere | [Greedy](#greedy) |
+| nodi raggiungibili, esplorare un ramo o procedere per livelli | [BFS e DFS a confronto](Big-O%20e%20strutture%20dati.md#bfs-e-dfs-sullo-stesso-grafo) |
+| una scelta locale che non serve rivedere | [Greedy](#greedy) |
 | matrice da ruotare o percorrere a spirale, cifre, potenze | [Matrici e matematica](#matrici-e-matematica) |
 | "senza spazio extra", XOR, conteggio di bit | [Bit manipulation](#bit-manipulation-essenziale) |
 | alberi: profondità, diametro, livelli, BST | [Alberi e BST](Big-O%20e%20strutture%20dati.md#alberi-e-bst) |
